@@ -14,7 +14,7 @@ An agent should read [AGENT.md](AGENT.md) first. The archive copy `docs/archive/
 
 ## What the site is
 
-A private family file drop. Home is the dashboard. Profile, the color picker, the icon sidebar, and signed-in Privacy are on https://mcwut.com. Markdown notes, including Mermaid diagrams, are rendered there too. AI, Games, Gift Lists, and Messages are there too. The live revision is `ca-mcwut--0000057`.
+A private family file drop. Home is the dashboard. Profile, the color picker, the icon sidebar, and signed-in Privacy are on https://mcwut.com. Markdown notes, including Mermaid diagrams, are rendered there too. AI, Games, Gift Lists, and Messages are there too. The live revision is `ca-mcwut--0000058`.
 
 - Sign in with email and password. Before you are signed in, the site shows that form and nothing else. Open Register is **404**. New people join only from a link you create under **Invites**. A file share link (`/s/…`) and an invite link (`/join/…`) still open without an account.
 - After sign-in, home is six cards: **My files**, **Vault**, **URLs**, **Messages**, **AI**, **Profile**. The sidebar uses the same order and can fold down to icons. The phone bar has the same six icons.
@@ -211,6 +211,21 @@ Startup listens on port 8080 without opening Azure SQL, so a cold start does not
 
 ## Promotion log
 
+**13 December 2026, 20:56 UTC.** Production was moved on purpose to ship the **Chimney Drop chimney-pinning fix** at `fd1423e`. Each house's `chimneyX` now scrolls with its `x`, so chimneys stay attached to their roofs instead of sliding free while the village scrolls. No migration.
+
+| | Revision | Image |
+|---|---|---|
+| Previous (rollback) | `ca-mcwut--0000057` | `ghcr.io/mcwut-src/mcwut_webapp:071b9c3d34ebe911838905c28f7ce3760c8aa7b8` |
+| Live | `ca-mcwut--0000058` | `ghcr.io/mcwut-src/mcwut_webapp:fd1423e89cb3644916c47e3dbdf485b5834061ca` |
+
+`0000058` has 100% of the traffic and is Healthy. Checked signed out on both hosts: `/health` returns `ok`, Register 404, `/games` 302 to sign-in. The deployed `/js/games-chimney-drop.js` contains the `chimneyX -= dx` scroll fix. A signed-in production smoke test measured zero chimney-to-house offset drift across one second of scrolling, started the game at 1280×900 and 390×844, and saw no console or page errors.
+
+Rollback:
+
+```powershell
+az containerapp revision activate --name ca-mcwut --resource-group McWutStorage --revision ca-mcwut--0000057
+az containerapp ingress traffic set --name ca-mcwut --resource-group McWutStorage --revision-weight ca-mcwut--0000057=100
+```
 **13 December 2026, 20:45 UTC.** Production was moved on purpose to ship **Chimney Drop** (`chimney-drop`) at `071b9c3`: a pure Canvas 2D Christmas gift-timing game where Santa's sleigh glides over a snowy village, gifts fall into chimneys against shifting winds and combo multipliers, every 7th delivery arms a golden gift, 10-delivery combo milestones restore a heart, and three misses end the run. Adds hub stage routing, desktop keyboard and mobile touch controls, synthesized Web Audio, and global leaderboard integration. No migration.
 
 | | Revision | Image |
