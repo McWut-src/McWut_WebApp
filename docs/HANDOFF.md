@@ -211,12 +211,27 @@ Startup listens on port 8080 without opening Azure SQL, so a cold start does not
 
 ## Promotion log
 
+**13 December 2026, 19:40 UTC.** Production was moved on purpose to ship the **Christmas Game Overhaul** at `1dc80ff`: new **Nova Royale** (`nova-royale`), 32-puzzle Mini Crossword, animated 2048 Neon, 6-stage Wacky Wheels Stunt Cup, 10-wave Cyber Breakout, polish for Minesweeper/Stack 3D/Meme Merge/Hextris, subtle winter snow on Games Hub and Gift Lists (toggle), and removal of Crowd Quest and Spot the Diff. No migration.
+
+| | Revision | Image |
+|---|---|---|
+| Previous (rollback) | `ca-mcwut--0000055` | `ghcr.io/mcwut-src/mcwut_webapp:37fb26d6b1b7cbe6eec5488131826d26ebfeab7f` |
+| Live | `ca-mcwut--0000056` | `ghcr.io/mcwut-src/mcwut_webapp:1dc80ff793d12af6516a4a6f5564e75907549b4a` |
+
+`0000056` has 100% of the traffic and is Healthy. Checked signed out on both hosts: `/health` 200, Login 200, Register 404, `/files` `/games` `/gifts` 302 to sign-in.
+
+Rollback:
+
+```powershell
+az containerapp revision activate --name ca-mcwut --resource-group McWutStorage --revision ca-mcwut--0000055
+az containerapp ingress traffic set --name ca-mcwut --resource-group McWutStorage --revision-weight ca-mcwut--0000055=100
+```
 **15 November 2026, 03:27 UTC.** Production was moved on purpose to simplify **Gift Lists** (`/gifts`) at `37fb26d`. Replaces the multi-occasion/claim/split/surprise/star-quota/sizes-profile workflow with a simple, kid-friendly gift list per member supporting **URL**, **Image** (`photo`), **Text** (optional title and notes), **Voice** (recorded voice memo or uploaded audio file, `voice`), and **Drawing** (2-layer Draw / Draw-on-Photo canvas, `drawing`), standalone or combined, plus owner reorder, edit, and hard-delete. Also fixes `/api/uploads/{sessionId}/complete` finalization and Bootstrap modal hide transitions in `wwwroot/js/gifts.js`. Adds no database migration (`IsAdultSurprise` and `IsDeletedByOwner` remain filtered).
 
 | | Revision | Image |
 |---|---|---|
 | Previous (rollback) | `ca-mcwut--0000054` | `ghcr.io/mcwut-src/mcwut_webapp:f14efe7644aae5b110fd97bcf5a645faba469c3a` |
-| Live | `ca-mcwut--0000055` | `ghcr.io/mcwut-src/mcwut_webapp:37fb26d6b1b7cbe6eec5488131826d26ebfeab7f` |
+| Live | `ca-mcwut--0000056` | `ghcr.io/mcwut-src/mcwut_webapp:1dc80ff793d12af6516a4a6f5564e75907549b4a` |
 
 `0000055` has 100% of the traffic and is Healthy. `0000054` is the previous revision and can be brought back. The new revision's startup log says it is listening (`http://[::]:8080`, `Production`). It does not say `Database migrate and identity seed finished.`
 
