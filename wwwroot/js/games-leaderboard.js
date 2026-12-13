@@ -27,6 +27,7 @@
             if (typeof n2048State !== "undefined") n2048State.leaderboard = board;
             if (typeof cbState !== "undefined") cbState.leaderboard = board;
             if (typeof hxState !== "undefined") hxState.leaderboard = board;
+            if (typeof cdState !== "undefined") cdState.leaderboard = board;
             if (typeof wwState !== "undefined") wwState.leaderboard = board;
             if (typeof gzState !== "undefined") gzState.leaderboard = board;
             if (typeof ssState !== "undefined") ssState.leaderboard = board;
@@ -116,7 +117,8 @@
         "meme-merge": { name: "Meme Merge", comboLabel: "combo", available: true },
         "godzilla-rampage": { name: "Godzilla Rampage", comboLabel: "rampage", available: true },
         "subway-surfer": { name: "Subway Surfer", comboLabel: "streak", available: true },
-        "nova-royale": { name: "Nova Royale", comboLabel: "streak", available: true }
+        "nova-royale": { name: "Nova Royale", comboLabel: "streak", available: true },
+        "chimney-drop": { name: "Chimney Drop", comboLabel: "deliveries", available: true }
     };
 
     function getGameDisplayName(key) {

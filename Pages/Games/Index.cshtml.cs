@@ -32,7 +32,8 @@ public class IndexModel : PageModel
             new("meme-merge", "Meme Merge", "#facc15", "Meme Drop", "Drop and merge classic memes with juicy physics to summon The Rock.", true),
             new("godzilla-rampage", "Godzilla Rampage", "#65a30d", "Voxel Kaiju", "Rampage a voxel city as the orb-kaiju and save Baby Bronny from the tower!", true),
             new("subway-surfer", "Subway Surfer", "#f97316", "3D Runner", "Dash 3 subway tracks, vault moving trains, ride hoverboards, and stack coins!", true),
-            new("nova-royale", "Nova Royale", "#c8ff3e", "Battle Royale", "Squad expedition & solo battle royale with 5 weapons and mutations.", true, IsNew: true)
+            new("nova-royale", "Nova Royale", "#c8ff3e", "Battle Royale", "Squad expedition & solo battle royale with 5 weapons and mutations.", true),
+            new("chimney-drop", "Chimney Drop", "#ef4444", "Holiday Drop", "Time Santa's gifts into snowy chimneys against shifting winds and build delivery combos.", true, IsNew: true)
         ];
     }
 }

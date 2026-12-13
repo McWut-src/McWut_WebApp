@@ -26,6 +26,7 @@
     var gzStage = document.getElementById("godzilla-stage");
     var ssStage = document.getElementById("subway-stage");
     var nrStage = document.getElementById("novaroyale-stage");
+    var cdStage = document.getElementById("chimney-stage");
 
     var hubStrip = document.getElementById("game-hub-strip");
     var activeTitleEl = document.getElementById("game-active-title");
@@ -76,6 +77,7 @@
         if (typeof gzPause === "function") gzPause();
         if (typeof ssPause === "function") ssPause();
         if (typeof nrPause === "function") nrPause();
+        if (typeof cdPause === "function") cdPause();
 
         loadMyBestScores();
         loadHubLeaderboard(hubHallKey);
@@ -111,7 +113,7 @@
     }
 
     function switchGame(nextKey) {
-        if (nextKey !== "stack-3d" && nextKey !== "mini-crossword" && nextKey !== "minesweeper" && nextKey !== "neon-slope" && nextKey !== "merge-2048" && nextKey !== "wacky-wheels" && nextKey !== "brick-breaker" && nextKey !== "hextris" && nextKey !== "meme-merge" && nextKey !== "godzilla-rampage" && nextKey !== "subway-surfer" && nextKey !== "nova-royale") {
+        if (nextKey !== "stack-3d" && nextKey !== "mini-crossword" && nextKey !== "minesweeper" && nextKey !== "neon-slope" && nextKey !== "merge-2048" && nextKey !== "wacky-wheels" && nextKey !== "brick-breaker" && nextKey !== "hextris" && nextKey !== "meme-merge" && nextKey !== "godzilla-rampage" && nextKey !== "subway-surfer" && nextKey !== "nova-royale" && nextKey !== "chimney-drop") {
             return;
         }
         GAME_KEY = nextKey;
@@ -126,6 +128,7 @@
         if (typeof gzState !== "undefined" && gzState) gzState.active = nextKey === "godzilla-rampage";
         if (typeof ssState !== "undefined" && ssState) ssState.active = nextKey === "subway-surfer";
         if (typeof nrState !== "undefined" && nrState) nrState.active = nextKey === "nova-royale";
+        if (typeof cdState !== "undefined" && cdState) cdState.active = nextKey === "chimney-drop";
 
         if (nextKey !== "subway-surfer") {
             if (typeof ssPause === "function") ssPause();
@@ -134,6 +137,10 @@
         if (nextKey !== "nova-royale") {
             if (typeof nrPause === "function") nrPause();
             if (nrStage) nrStage.hidden = true;
+        }
+        if (nextKey !== "chimney-drop") {
+            if (typeof cdPause === "function") cdPause();
+            if (cdStage) cdStage.hidden = true;
         }
 
         if (hubView) hubView.hidden = true;
@@ -426,6 +433,38 @@
             requestAnimationFrame(function () {
                 if (typeof nrResume === "function") nrResume();
             });
+        } else if (nextKey === "chimney-drop") {
+            msPauseClock();
+            slopePause();
+            wwPause();
+            cbPause();
+            hxPause();
+            if (typeof mmPause === "function") mmPause();
+            if (typeof gzPause === "function") gzPause();
+            if (typeof ssPause === "function") ssPause();
+            if (typeof nrPause === "function") nrPause();
+            viewport.hidden = true;
+            if (cwStage) cwStage.hidden = true;
+            if (msStage) msStage.hidden = true;
+            if (slopeStage) slopeStage.hidden = true;
+            if (n2048Stage) n2048Stage.hidden = true;
+            if (wwStage) wwStage.hidden = true;
+            if (cbStage) cbStage.hidden = true;
+            if (hxStage) hxStage.hidden = true;
+            if (mmStage) mmStage.hidden = true;
+            if (gzStage) gzStage.hidden = true;
+            if (ssStage) ssStage.hidden = true;
+            if (nrStage) nrStage.hidden = true;
+            if (cdStage) cdStage.hidden = false;
+            if (activeTitleEl) activeTitleEl.textContent = "Chimney Drop";
+            if (stageHintEl) {
+                stageHintEl.innerHTML = "<kbd>Space</kbd> / Click / Tap Drop Gift &middot; Watch the wind &middot; Chain deliveries &middot; <kbd>R</kbd> Restart";
+            }
+            if (typeof cdEnsureGame === "function") cdEnsureGame();
+            requestAnimationFrame(function () {
+                if (typeof cdResize === "function") cdResize();
+                if (typeof cdResume === "function") cdResume();
+            });
         } else {
             msPauseClock();
             slopePause();
@@ -602,6 +641,8 @@
                 if (typeof ssStartGame === "function") ssStartGame();
             } else if (GAME_KEY === "nova-royale") {
                 if (typeof nrRestart === "function") nrRestart();
+            } else if (GAME_KEY === "chimney-drop") {
+                if (typeof cdStartGame === "function") cdStartGame();
             } else {
                 startGame();
             }
@@ -908,6 +949,24 @@
             return;
         }
 
+        if (GAME_KEY === "chimney-drop") {
+            if (ev.key === "r" || ev.key === "R") {
+                ev.preventDefault();
+                if (typeof cdStartGame === "function") cdStartGame();
+                return;
+            }
+            if (ev.code === "Space" || ev.key === "Enter") {
+                ev.preventDefault();
+                if (ev.repeat) return;
+                if (typeof cdState !== "undefined" && cdState && cdState.mode === "playing") {
+                    if (typeof cdDrop === "function") cdDrop();
+                } else if (typeof cdStartGame === "function") {
+                    cdStartGame();
+                }
+            }
+            return;
+        }
+
         if (ev.code === "Space" || ev.code === "ArrowDown" || ev.code === "Enter") {
             if (state.mode === "playing") {
                 ev.preventDefault();
@@ -1014,7 +1073,8 @@
         "games-meme-merge.js",
         "games-godzilla.js",
         "games-subway-surfer.js",
-        "games-nova-royale.js"
+        "games-nova-royale.js",
+        "games-chimney-drop.js"
     ];
 
     function ensureSubmodules(onReady) {

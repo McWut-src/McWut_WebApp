@@ -1109,6 +1109,92 @@
             </div>
         </div>
 
+        <div class="cd-stage" id="chimney-stage" hidden>
+            <div class="cd-toolbar">
+                <div class="cd-toolbar-stats" aria-live="off">
+                    <span class="game-stat-pill cd-stat-pill" title="Current Score">
+                        Score <strong id="cd-hud-score">0</strong>
+                    </span>
+                    <span class="game-stat-pill cd-stat-pill is-combo" title="Delivery Combo Multiplier">
+                        Combo <strong id="cd-hud-combo">&times;1</strong>
+                    </span>
+                    <span class="game-stat-pill cd-stat-pill is-hearts" title="Gifts remaining">
+                        Gifts <strong id="cd-hud-hearts">&#x2665;&#x2665;&#x2665;</strong>
+                    </span>
+                    <span class="game-stat-pill cd-stat-pill is-wind" title="Wind direction and strength">
+                        Wind <strong id="cd-hud-wind">calm</strong>
+                    </span>
+                    <span class="game-stat-pill cd-stat-pill is-golden" id="cd-golden-pill" hidden>
+                        Golden gift ready!
+                    </span>
+                </div>
+                <div class="cd-toolbar-actions">
+                    <button type="button" class="btn btn-sm btn-outline-danger cd-restart-btn" id="chimney-btn-restart" title="Quick Restart (R)">
+                        &#x21BA; <span>Restart</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="cd-viewport" id="chimney-viewport">
+                <canvas id="chimney-canvas" aria-label="Chimney Drop game canvas"></canvas>
+
+                <div class="cd-touch-hint" aria-hidden="true">Tap anywhere to drop a gift</div>
+
+                <div class="game-overlay" id="chimney-start-overlay">
+                    <div class="game-overlay-card">
+                        <div class="game-overlay-badge">CHRISTMAS ARCADE</div>
+                        <h3 class="game-overlay-title">Chimney Drop</h3>
+                        <p class="game-overlay-desc">
+                            Santa's sleigh glides over a snowy village. Release each gift at the right moment and
+                            let it fall down a chimney. Watch the wind, chain deliveries for combo multipliers,
+                            and don't miss three times.
+                        </p>
+                        <button type="button" class="btn btn-primary game-play-btn" id="chimney-start-btn">
+                            Play Chimney Drop
+                        </button>
+                        <div class="game-overlay-keys">
+                            <span><kbd>Space</kbd> / <kbd>Click</kbd> / <kbd>Tap</kbd> Drop</span>
+                            <span><kbd>R</kbd> Restart</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="game-overlay" id="chimney-over-overlay" hidden>
+                    <div class="game-overlay-card is-gameover">
+                        <div class="game-record-banner" id="chimney-record-banner" hidden>
+                            NEW PERSONAL RECORD!
+                        </div>
+                        <div class="game-overlay-badge" id="chimney-over-badge">NORTH POLE REPORT</div>
+                        <h3 class="game-overlay-title" id="chimney-over-title">Delivery Run Over</h3>
+                        <div class="game-over-grid">
+                            <div class="game-over-stat">
+                                <span class="game-over-label">Score</span>
+                                <strong class="game-over-val is-primary" id="chimney-over-score">0</strong>
+                            </div>
+                            <div class="game-over-stat">
+                                <span class="game-over-label">Max Combo</span>
+                                <strong class="game-over-val" id="chimney-over-combo">&times;0</strong>
+                            </div>
+                            <div class="game-over-stat">
+                                <span class="game-over-label">Delivered</span>
+                                <strong class="game-over-val" id="chimney-over-delivered">0</strong>
+                            </div>
+                            <div class="game-over-stat">
+                                <span class="game-over-label">Global Rank</span>
+                                <strong class="game-over-val" id="chimney-over-rank">&mdash;</strong>
+                            </div>
+                        </div>
+                        <p class="game-save-status" id="chimney-save-status">Saving score&hellip;</p>
+                        <div class="d-flex gap-2 justify-content-center">
+                            <button type="button" class="btn btn-primary game-play-btn" id="chimney-again-btn">
+                                Play Again
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="mm-stage" id="meme-stage" hidden>
             <div class="mm-toolbar">
                 <div class="mm-toolbar-stats" aria-live="off">
@@ -1527,6 +1613,7 @@
     <script src="~/js/games-wacky-wheels.js" asp-append-version="true"></script>
     <script src="~/js/games-breakout.js" asp-append-version="true"></script>
     <script src="~/js/games-hextris.js" asp-append-version="true"></script>
+    <script src="~/js/games-chimney-drop.js" asp-append-version="true"></script>
     <script src="~/js/games-meme-merge.js" asp-append-version="true"></script>
     <script src="~/js/games-godzilla.js" asp-append-version="true"></script>
     <script src="~/js/games-subway-surfer.js" asp-append-version="true"></script>

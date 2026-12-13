@@ -23,6 +23,7 @@ public class GameScoreTests
         Assert.Equal("godzilla-rampage", GameScoreRules.NormalizeGameKey(" GODZILLA-RAMPAGE "));
         Assert.Equal("subway-surfer", GameScoreRules.NormalizeGameKey(" SUBWAY-SURFER "));
         Assert.Equal("nova-royale", GameScoreRules.NormalizeGameKey(" NOVA-ROYALE "));
+        Assert.Equal("chimney-drop", GameScoreRules.NormalizeGameKey(" CHIMNEY-DROP "));
         Assert.Throws<GameScoreValidationException>(() => GameScoreRules.NormalizeGameKey("search-find"));
         Assert.Throws<GameScoreValidationException>(() => GameScoreRules.NormalizeGameKey("spot-diff"));
         Assert.Throws<GameScoreValidationException>(() => GameScoreRules.NormalizeGameKey("unknown-game"));

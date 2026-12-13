@@ -23,6 +23,7 @@ public static class GameScoreRules
     public const string GodzillaRampageKey = "godzilla-rampage";
     public const string SubwaySurferKey = "subway-surfer";
     public const string NovaRoyaleKey = "nova-royale";
+    public const string ChimneyDropKey = "chimney-drop";
 
     public const int MaxScore = 1_000_000;
     public const int MaxCombo = 100_000;
@@ -40,7 +41,8 @@ public static class GameScoreRules
         new(MemeMergeKey, "Meme Merge", "Drop and merge classic memes with juicy physics to summon The Rock.", "Canvas 2D / Physics", true),
         new(GodzillaRampageKey, "Godzilla Rampage", "Rampage a voxel pixel-art city, dodge army choppers & tanks, and rescue Baby Bronny!", "Three.js Voxel", true),
         new(SubwaySurferKey, "Subway Surfer", "Dash across 3 subway tracks, vault moving trains, ride hoverboards, and stack coin streaks!", "Three.js 3D", true),
-        new(NovaRoyaleKey, "Nova Royale", "Top-down tactical battle royale with squad expeditions, mutations, and 5 weapons.", "Canvas 2D / WebGL", true)
+        new(NovaRoyaleKey, "Nova Royale", "Top-down tactical battle royale with squad expeditions, mutations, and 5 weapons.", "Canvas 2D / WebGL", true),
+        new(ChimneyDropKey, "Chimney Drop", "Time gift drops from Santa's sleigh into snowy village chimneys against shifting winds.", "Canvas 2D", true)
     ];
 
     public static string NormalizeGameKey(string? gameKey)

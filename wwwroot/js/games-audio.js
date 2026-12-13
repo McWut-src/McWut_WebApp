@@ -226,6 +226,9 @@
         if (window.McWutGames && window.McWutGames.novaRoyale && typeof window.McWutGames.novaRoyale.setMuted === "function") {
             window.McWutGames.novaRoyale.setMuted(muted);
         }
+        if (window.McWutGames && window.McWutGames.chimneyDrop && typeof window.McWutGames.chimneyDrop.setMuted === "function") {
+            window.McWutGames.chimneyDrop.setMuted(muted);
+        }
     }
 
     window.McWutGames.audio = {
