@@ -385,6 +385,7 @@
         var i;
         for (i = 0; i < this.houses.length; i++) {
             this.houses[i].x -= dx;
+            this.houses[i].chimneyX -= dx;
         }
         while (this.houses.length && this.houses[this.houses.length - 1].x + this.houses[this.houses.length - 1].width < this.W + 300) {
             var last = this.houses[this.houses.length - 1];
