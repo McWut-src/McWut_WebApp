@@ -268,3 +268,197 @@ window.mcwut = window.mcwut || {
     }
 };
 
+// --- Subtle Antigravity-Inspired Ambient Snowfall (Games Hub & Gift Lists only) ---
+(function () {
+    "use strict";
+
+    var hubView = document.getElementById("game-hub-view");
+    var giftsPage = document.getElementById("gifts-page");
+    if (!hubView && !giftsPage) {
+        return;
+    }
+
+    var STORAGE_KEY = "mcwut-xmas-snow";
+    var prefersReduced = false;
+    try {
+        prefersReduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (e) {}
+
+    var savedPref = null;
+    try {
+        savedPref = localStorage.getItem(STORAGE_KEY);
+    } catch (e) {}
+
+    var enabled = savedPref === "on" ? true : (savedPref === "off" ? false : !prefersReduced);
+    var canvas = null;
+    var ctx = null;
+    var flakes = [];
+    var rafId = 0;
+    var lastTs = 0;
+    var viewW = 0;
+    var viewH = 0;
+    var dpr = 1;
+
+    function isSceneEligible() {
+        if (!enabled || document.hidden) return false;
+        if (giftsPage) return true;
+        if (hubView && !hubView.hidden) return true;
+        return false;
+    }
+
+    function updateDomState() {
+        document.documentElement.setAttribute("data-snow", enabled ? "on" : "off");
+        var btns = document.querySelectorAll("[data-snow-toggle]");
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].setAttribute("aria-pressed", enabled ? "true" : "false");
+            var lbl = enabled ? "Hide winter snow" : "Show winter snow";
+            btns[i].title = lbl;
+            btns[i].setAttribute("aria-label", lbl);
+        }
+    }
+
+    function seedFlakes() {
+        var count = Math.max(22, Math.min(42, Math.round((viewW * viewH) / 28000)));
+        flakes = [];
+        for (var i = 0; i < count; i++) {
+            flakes.push({
+                x: Math.random() * viewW,
+                y: Math.random() * viewH,
+                r: 0.85 + Math.random() * 1.45,
+                vy: 11 + Math.random() * 18,
+                vx: (Math.random() - 0.5) * 7,
+                swayAmp: 6 + Math.random() * 12,
+                swayFreq: 0.35 + Math.random() * 0.55,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.22 + Math.random() * 0.44
+            });
+        }
+    }
+
+    function resizeCanvas() {
+        if (!canvas) return;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var nextW = window.innerWidth || document.documentElement.clientWidth || 1024;
+        var nextH = window.innerHeight || document.documentElement.clientHeight || 768;
+        if (nextW === viewW && nextH === viewH && canvas.width === Math.floor(nextW * dpr)) {
+            return;
+        }
+        viewW = nextW;
+        viewH = nextH;
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        if (flakes.length === 0) {
+            seedFlakes();
+        }
+    }
+
+    function ensureCanvas() {
+        if (canvas) return;
+        canvas = document.createElement("canvas");
+        canvas.className = "xmas-snow-canvas";
+        canvas.setAttribute("aria-hidden", "true");
+        document.body.appendChild(canvas);
+        ctx = canvas.getContext("2d");
+        resizeCanvas();
+        seedFlakes();
+        window.addEventListener("resize", resizeCanvas, { passive: true });
+    }
+
+    function step(ts) {
+        if (!isSceneEligible()) {
+            rafId = 0;
+            if (canvas) canvas.style.opacity = "0";
+            return;
+        }
+        if (!lastTs) lastTs = ts;
+        var dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+
+        if (ctx && viewW > 0 && viewH > 0) {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, viewW, viewH);
+
+            var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+            var tSec = ts * 0.001;
+
+            for (var i = 0; i < flakes.length; i++) {
+                var f = flakes[i];
+                f.y += f.vy * dt;
+                f.x += (f.vx + Math.sin(tSec * f.swayFreq + f.phase) * f.swayAmp * 0.45) * dt;
+
+                if (f.y > viewH + 6) {
+                    f.y = -6;
+                    f.x = Math.random() * viewW;
+                }
+                if (f.x < -10) f.x = viewW + 8;
+                else if (f.x > viewW + 10) f.x = -8;
+
+                if (!isDark) {
+                    // Subtle cool-frost halo so white specks whisper cleanly against light surfaces
+                    ctx.fillStyle = "rgba(120, 158, 208, " + (f.alpha * 0.48).toFixed(3) + ")";
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r + 0.7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.fillStyle = isDark
+                    ? "rgba(244, 249, 255, " + f.alpha.toFixed(3) + ")"
+                    : "rgba(255, 255, 255, " + Math.min(0.92, f.alpha + 0.34).toFixed(3) + ")";
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        rafId = requestAnimationFrame(step);
+    }
+
+    function sync() {
+        updateDomState();
+        if (isSceneEligible()) {
+            ensureCanvas();
+            resizeCanvas();
+            canvas.style.opacity = "1";
+            if (!rafId) {
+                lastTs = 0;
+                rafId = requestAnimationFrame(step);
+            }
+        } else {
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+            if (canvas) {
+                canvas.style.opacity = "0";
+            }
+        }
+    }
+
+    function toggle() {
+        enabled = !enabled;
+        try {
+            localStorage.setItem(STORAGE_KEY, enabled ? "on" : "off");
+        } catch (e) {}
+        sync();
+    }
+
+    document.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-snow-toggle]");
+        if (btn) {
+            ev.preventDefault();
+            toggle();
+        }
+    });
+
+    document.addEventListener("visibilitychange", sync);
+
+    window.mcwut = window.mcwut || {};
+    window.mcwut.snow = {
+        sync: sync,
+        toggle: toggle,
+        isEnabled: function () { return enabled; }
+    };
+
+    sync();
+})();
+
+

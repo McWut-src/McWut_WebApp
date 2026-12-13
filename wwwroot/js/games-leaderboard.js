@@ -21,6 +21,7 @@
                 headers: window.mcwut.headers()
             });
             if (window.stackState) window.stackState.leaderboard = board;
+            if (typeof cwState !== "undefined") cwState.leaderboard = board;
             if (typeof msState !== "undefined") msState.leaderboard = board;
             if (typeof slopeState !== "undefined") slopeState.leaderboard = board;
             if (typeof n2048State !== "undefined") n2048State.leaderboard = board;
@@ -29,10 +30,12 @@
             if (typeof wwState !== "undefined") wwState.leaderboard = board;
             if (typeof gzState !== "undefined") gzState.leaderboard = board;
             if (typeof ssState !== "undefined") ssState.leaderboard = board;
-            if (typeof sfState !== "undefined") sfState.leaderboard = board;
-            if (typeof sdState !== "undefined") sdState.leaderboard = board;
+            if (typeof nrState !== "undefined") nrState.leaderboard = board;
 
             renderLeaderboard(board, curKey);
+            if (curKey === "nova-royale" && window.McWutGames.novaRoyale && typeof window.McWutGames.novaRoyale.syncLeaderboard === "function") {
+                window.McWutGames.novaRoyale.syncLeaderboard(board);
+            }
             if (window.McWutGames.stack3d && window.McWutGames.stack3d.updateTargetHud) {
                 window.McWutGames.stack3d.updateTargetHud();
             }
@@ -113,8 +116,7 @@
         "meme-merge": { name: "Meme Merge", comboLabel: "combo", available: true },
         "godzilla-rampage": { name: "Godzilla Rampage", comboLabel: "rampage", available: true },
         "subway-surfer": { name: "Subway Surfer", comboLabel: "streak", available: true },
-        "search-find": { name: "Crowd Quest", comboLabel: "streak", available: true },
-        "spot-diff": { name: "Spot the Diff", comboLabel: "streak", available: true }
+        "nova-royale": { name: "Nova Royale", comboLabel: "streak", available: true }
     };
 
     function getGameDisplayName(key) {

@@ -6,11 +6,16 @@
 }
 
 <div class="gifts-page" id="gifts-page" data-current-user-id="@Model.CurrentUserId" data-current-user-name="@Model.CurrentUserName" data-current-user-color="@(Model.CurrentUserColor ?? "#0b1f3a")">
-    <div class="gifts-hero">
+    <div class="gifts-hero xmas-frost-card">
         <div class="gifts-hero-content">
-            <div class="gifts-hero-badge">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
-                <span>Gift Lists</span>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                <div class="gifts-hero-badge mb-0">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                    <span>Gift Lists</span>
+                </div>
+                <button type="button" class="xmas-snow-toggle" id="gifts-snow-toggle" data-snow-toggle aria-pressed="true" title="Toggle winter snow" aria-label="Toggle winter snow">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M20 16l-4-4 4-4"/><path d="M4 8l4 4-4 4"/><path d="M16 4l-4 4-4-4"/><path d="M8 20l4-4 4 4"/></svg>
+                </button>
             </div>
             <h1 class="gifts-title">Gift Lists</h1>
             <p class="gifts-subtitle">

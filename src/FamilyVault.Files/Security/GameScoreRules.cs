@@ -22,8 +22,7 @@ public static class GameScoreRules
     public const string MemeMergeKey = "meme-merge";
     public const string GodzillaRampageKey = "godzilla-rampage";
     public const string SubwaySurferKey = "subway-surfer";
-    public const string SearchFindKey = "search-find";
-    public const string SpotDiffKey = "spot-diff";
+    public const string NovaRoyaleKey = "nova-royale";
 
     public const int MaxScore = 1_000_000;
     public const int MaxCombo = 100_000;
@@ -31,18 +30,17 @@ public static class GameScoreRules
     public static IReadOnlyList<GameCatalogEntry> Catalog { get; } =
     [
         new(Stack3dKey, "Stack 3D", "Precision timing tower builder. Slice overhangs and chain perfect combos.", "Three.js 3D", true),
-        new(MiniCrosswordKey, "Mini Crossword", "Bite-sized 5×5 crossword pack with smart clues, pencil mode, and speed bonuses.", "Alpine / Grid", true),
-        new(MinesweeperKey, "Minesweeper", "Neon minefield with cascading reveals, touch flagging, and explosive particle chains.", "Canvas 2D", true),
+        new(MiniCrosswordKey, "Mini Crossword", "32 handcrafted 5×5 & 7×7 crosswords across Cozy, Winter Holiday, Culture, and Sunday Midi packs.", "Crossword Grid", true),
+        new(MinesweeperKey, "Minesweeper", "Neon minefield with wave-reveal cascades, touch flagging, and explosive particle chains.", "Canvas 2D", true),
         new(NeonSlopeKey, "Neon Slope", "High-speed endless 3D tunnel runner.", "Three.js 3D", true),
-        new(Merge2048Key, "2048 Neon", "Slide and merge tiles to reach 2048 and beyond.", "Neon Grid", true),
-        new(WackyWheelsKey, "Wacky Wheels", "Slapstick ragdoll obstacle course. Balance, boost, and flip your way to the finish line.", "Canvas 2D / Physics", true),
-        new(BrickBreakerKey, "Cyber Breakout", "Arcade paddle physics with multiball and laser power-ups.", "Canvas 2D", true),
+        new(Merge2048Key, "2048 Neon", "Smooth sliding neon tiles with reactive shockwave merges to 2048 and beyond.", "Neon Grid", true),
+        new(WackyWheelsKey, "Wacky Wheels", "6-stage Stunt Cup obstacle course, level editor, and slapstick ragdoll physics.", "Canvas 2D / Physics", true),
+        new(BrickBreakerKey, "Cyber Breakout", "10-stage arcade paddle physics with multiball, lasers, and TNT brick chains.", "Canvas 2D", true),
         new(HextrisKey, "Hextris Neon", "Hexagonal match-3 puzzle. Rotate the hexagon, catch incoming bars, and chain combos.", "Canvas 2D", true),
         new(MemeMergeKey, "Meme Merge", "Drop and merge classic memes with juicy physics to summon The Rock.", "Canvas 2D / Physics", true),
         new(GodzillaRampageKey, "Godzilla Rampage", "Rampage a voxel pixel-art city, dodge army choppers & tanks, and rescue Baby Bronny!", "Three.js Voxel", true),
         new(SubwaySurferKey, "Subway Surfer", "Dash across 3 subway tracks, vault moving trains, ride hoverboards, and stack coin streaks!", "Three.js 3D", true),
-        new(SearchFindKey, "Crowd Quest", "Hunt for hidden characters and quirky props across 5 bustling multi-level dioramas!", "Canvas 2D / Loupe", true),
-        new(SpotDiffKey, "Spot the Diff", "Compare twin scenes across 5 levels and spot every sneaky visual difference before time runs out!", "Canvas 2D / Dual", true)
+        new(NovaRoyaleKey, "Nova Royale", "Top-down tactical battle royale with squad expeditions, mutations, and 5 weapons.", "Canvas 2D / WebGL", true)
     ];
 
     public static string NormalizeGameKey(string? gameKey)

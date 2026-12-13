@@ -899,9 +899,12 @@
         // Particle explosion
         this.spawnParticles(midX, midY, nextDef.color, 18);
 
-        // Shockwave pushing neighboring bodies
-        var shockR = nextDef.r * 1.8;
-        this.shockwaves.push({ x: midX, y: midY, r: 10, maxR: shockR, speed: 380, color: nextDef.color, alpha: 0.85, decay: 2.0 });
+        // Shockwave pushing neighboring bodies (dual concentric ring on high-tier or combo merges)
+        var shockR = nextDef.r * 1.85;
+        this.shockwaves.push({ x: midX, y: midY, r: 8, maxR: shockR, speed: 390, color: nextDef.color, alpha: 0.92, decay: 1.9, width: 3.5 });
+        if (nextDef.tier >= 5 || this.currentCombo >= 2) {
+            this.shockwaves.push({ x: midX, y: midY, r: 4, maxR: shockR * 1.25, speed: 460, color: "#e0f2fe", alpha: 0.72, decay: 2.1, width: 2.0 });
+        }
         for (var i = 0; i < this.bodies.length; i++) {
             var other = this.bodies[i];
             if (other === newBody || other.merging) continue;
@@ -1042,12 +1045,23 @@
         ctx.fillStyle = "#090d16";
         ctx.fillRect(0, 0, SIM_WIDTH, SIM_HEIGHT);
 
-        // Container Jar styling
+        // Container Jar styling + subtle winter frost lip along jar rim
         ctx.save();
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.18)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.20)";
         ctx.lineWidth = 4;
         ctx.lineJoin = "round";
         ctx.strokeRect(WALL_LEFT, JAR_TOP_Y, WALL_RIGHT - WALL_LEFT, FLOOR_Y - JAR_TOP_Y);
+
+        // Delicate frosted snow-rim highlight along the top lip of the jar
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.42)";
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(WALL_LEFT, JAR_TOP_Y);
+        ctx.lineTo(WALL_LEFT + 34, JAR_TOP_Y);
+        ctx.moveTo(WALL_RIGHT - 34, JAR_TOP_Y);
+        ctx.lineTo(WALL_RIGHT, JAR_TOP_Y);
+        ctx.stroke();
 
         // Danger Line
         var dangerActive = this.dangerTimer > 0;
@@ -1084,19 +1098,52 @@
             ctx.restore();
         }
 
+        // Same-tier proximity anticipation glow before high-tier merges (visual only)
+        var pulseNow = 0.55 + 0.45 * Math.sin(performance.now() * 0.012);
+        for (var ai = 0; ai < this.bodies.length; ai++) {
+            var ba = this.bodies[ai];
+            if (ba.tier < 4) continue;
+            for (var aj = ai + 1; aj < this.bodies.length; aj++) {
+                var bb = this.bodies[aj];
+                if (bb.tier !== ba.tier) continue;
+                var adx = bb.x - ba.x;
+                var ady = bb.y - ba.y;
+                var adist = Math.sqrt(adx * adx + ady * ady);
+                var touchDist = ba.r + bb.r;
+                if (adist < touchDist * 1.26 && adist > 1) {
+                    var prox = 1 - Math.max(0, (adist - touchDist) / (touchDist * 0.26));
+                    ctx.save();
+                    ctx.strokeStyle = ba.color;
+                    ctx.globalAlpha = prox * 0.45 * pulseNow;
+                    ctx.lineWidth = 2.5;
+                    ctx.shadowColor = ba.color;
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.arc(ba.x, ba.y, ba.r + 3, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(bb.x, bb.y, bb.r + 3, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+        }
+
         // Draw settled bodies
         for (var i = 0; i < this.bodies.length; i++) {
             var b = this.bodies[i];
             this.drawMemeDisc(ctx, b.x, b.y, b, b.angle, b.scaleX, b.scaleY);
         }
 
-        // Draw shockwaves
+        // Draw shockwaves with neon bloom
         for (var s = 0; s < this.shockwaves.length; s++) {
             var sw = this.shockwaves[s];
             ctx.save();
             ctx.strokeStyle = sw.color;
+            ctx.shadowColor = sw.color;
+            ctx.shadowBlur = 12;
             ctx.globalAlpha = Math.max(0, sw.alpha);
-            ctx.lineWidth = 3;
+            ctx.lineWidth = sw.width || 3;
             ctx.beginPath();
             ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
             ctx.stroke();

@@ -29,3 +29,7 @@ secrets.json
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+## Game front-end build sources (prebuilt static output lives in wwwroot/games/)
+games-src/**/node_modules/
+games-src/**/dist/

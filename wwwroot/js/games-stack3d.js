@@ -393,15 +393,34 @@
 
         state.active = slab;
         state.targetCameraY = Math.max(2.5, (nextLevel - 2) * BOX_HEIGHT + 2.2);
-        updateViewportBackground(slab.color.hue);
+        updateViewportBackground(slab.color.hue, nextLevel);
         updateHud();
     }
 
-    function updateViewportBackground(hue) {
-        var h1 = (hue + 220) % 360;
-        var h2 = (hue + 260) % 360;
-        viewport.style.background =
-            "radial-gradient(circle at 50% 28%, hsl(" + hue + ", 55%, 20%) 0%, hsl(" + h1 + ", 48%, 11%) 58%, hsl(" + h2 + ", 52%, 7%) 100%)";
+    function updateViewportBackground(hue, levelNum) {
+        var lvl = typeof levelNum === "number" ? levelNum : (state.tower ? state.tower.length : 0);
+        if (lvl >= 45) {
+            // Stage 4: Northern Lights Aurora Sky!
+            viewport.style.background =
+                "radial-gradient(ellipse at 50% 14%, rgba(52, 211, 153, 0.38) 0%, rgba(56, 189, 248, 0.24) 32%, transparent 66%), " +
+                "radial-gradient(ellipse at 78% 24%, rgba(168, 85, 247, 0.30) 0%, transparent 55%), " +
+                "linear-gradient(180deg, #041b2d 0%, #071326 54%, #050914 100%)";
+        } else if (lvl >= 30) {
+            // Stage 3: Deep Stratosphere
+            viewport.style.background =
+                "radial-gradient(circle at 50% 18%, rgba(56, 189, 248, 0.28) 0%, rgba(30, 58, 138, 0.34) 46%, #030712 100%)";
+        } else if (lvl >= 15) {
+            // Stage 2: Sunset Cloud Skyline
+            var sh = (hue + 320) % 360;
+            viewport.style.background =
+                "radial-gradient(circle at 50% 24%, hsl(" + sh + ", 62%, 24%) 0%, #1e1b4b 56%, #090d1a 100%)";
+        } else {
+            // Stage 1: Neon Street
+            var h1 = (hue + 220) % 360;
+            var h2 = (hue + 260) % 360;
+            viewport.style.background =
+                "radial-gradient(circle at 50% 28%, hsl(" + hue + ", 55%, 20%) 0%, hsl(" + h1 + ", 48%, 11%) 58%, hsl(" + h2 + ", 52%, 7%) 100%)";
+        }
     }
 
     function showPopText(text, isGold) {
@@ -419,33 +438,46 @@
         }, 950);
     }
 
+    function createHollowRingMesh(w, d, hexColor, opacity) {
+        var geo = new THREE.BoxGeometry(w, 0.07, d);
+        var edges = new THREE.EdgesGeometry(geo);
+        geo.dispose();
+        var mat = new THREE.LineBasicMaterial({
+            color: hexColor,
+            transparent: true,
+            opacity: opacity
+        });
+        return new THREE.LineSegments(edges, mat);
+    }
+
     function spawnShockwave(slab, isBigCombo) {
-        var ring = {
-            x: slab.x,
-            y: slab.y + BOX_HEIGHT * 0.52,
-            z: slab.z,
-            w: slab.w,
-            d: slab.d,
-            scale: 1.0,
-            alpha: 0.95,
-            color: isBigCombo ? "#facc15" : "#ffffff",
-            mesh: null
-        };
+        var ringCount = isBigCombo ? 2 : 1;
+        for (var rc = 0; rc < ringCount; rc++) {
+            var startScale = rc === 0 ? 1.02 : 0.84;
+            var ring = {
+                x: slab.x,
+                y: slab.y + BOX_HEIGHT * 0.52,
+                z: slab.z,
+                w: slab.w + 0.16,
+                d: slab.d + 0.16,
+                scale: startScale,
+                speed: rc === 0 ? 1.65 : 1.25,
+                alpha: rc === 0 ? 0.96 : 0.78,
+                color: isBigCombo ? (rc === 0 ? "#facc15" : "#38bdf8") : "#e0f2fe",
+                mesh: null
+            };
 
-        if (useThree && effectsGroup) {
-            var geo = new THREE.BoxGeometry(slab.w + 0.15, 0.08, slab.d + 0.15);
-            var mat = new THREE.MeshBasicMaterial({
-                color: isBigCombo ? 0xfacc15 : 0xffffff,
-                transparent: true,
-                opacity: 0.9
-            });
-            var mesh = new THREE.Mesh(geo, mat);
-            mesh.position.set(ring.x, ring.y, ring.z);
-            effectsGroup.add(mesh);
-            ring.mesh = mesh;
+            if (useThree && effectsGroup) {
+                var hex = isBigCombo ? (rc === 0 ? 0xfacc15 : 0x38bdf8) : 0xe0f2fe;
+                var mesh = createHollowRingMesh(ring.w, ring.d, hex, ring.alpha);
+                mesh.position.set(ring.x, ring.y, ring.z);
+                mesh.scale.set(ring.scale, 1, ring.scale);
+                effectsGroup.add(mesh);
+                ring.mesh = mesh;
+            }
+
+            state.rings.push(ring);
         }
-
-        state.rings.push(ring);
 
         // Burst particles on combo
         var count = isBigCombo ? 14 : 6;
@@ -612,6 +644,21 @@
 
             addFallingPiece(fallX, placed.y, fallZ, fallW, placed.h, fallD, placed.color, axis, sign);
             playSliceSound(overlap / BASE_SIZE);
+        }
+
+        // Elevation sky milestone banners (15 Skyline, 30 Stratosphere, 45 Northern Aurora, 60+ Orbital)
+        if (state.score === 15) {
+            spawnShockwave(placed, true);
+            showPopText("☁️ SKYLINE · 15!", true);
+        } else if (state.score === 30) {
+            spawnShockwave(placed, true);
+            showPopText("🚀 STRATOSPHERE · 30!", true);
+        } else if (state.score === 45) {
+            spawnShockwave(placed, true);
+            showPopText("❄️ NORTHERN AURORA · 45!", true);
+        } else if (state.score >= 60 && state.score % 20 === 0) {
+            spawnShockwave(placed, true);
+            showPopText("🌟 AURORA PEAK · " + state.score + "!", true);
         }
 
         spawnNextActiveSlab();
@@ -801,8 +848,8 @@
         // Update combo shockwave rings
         for (var r = state.rings.length - 1; r >= 0; r--) {
             var ring = state.rings[r];
-            ring.scale += dt * 1.45;
-            ring.alpha -= dt * 1.85;
+            ring.scale += dt * (ring.speed || 1.55);
+            ring.alpha -= dt * 1.75;
             if (ring.alpha <= 0) {
                 if (useThree && ring.mesh && effectsGroup) {
                     effectsGroup.remove(ring.mesh);
@@ -938,6 +985,43 @@
 
         if (state.active) {
             drawIsoBox(state.active);
+        }
+
+        // Draw expanding shockwave rings & combo particles in 2D isometric fallback
+        for (var ri = 0; ri < state.rings.length; ri++) {
+            var rg = state.rings[ri];
+            if (rg.alpha <= 0) continue;
+            var rhw = rg.w * 0.5 * rg.scale;
+            var rhd = rg.d * 0.5 * rg.scale;
+            var rp0 = isoProject(rg.x - rhw, rg.y, rg.z - rhd);
+            var rp1 = isoProject(rg.x + rhw, rg.y, rg.z - rhd);
+            var rp2 = isoProject(rg.x + rhw, rg.y, rg.z + rhd);
+            var rp3 = isoProject(rg.x - rhw, rg.y, rg.z + rhd);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, Math.min(1, rg.alpha));
+            ctx.strokeStyle = rg.color || "#ffffff";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(rp0.x, rp0.y);
+            ctx.lineTo(rp1.x, rp1.y);
+            ctx.lineTo(rp2.x, rp2.y);
+            ctx.lineTo(rp3.x, rp3.y);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        for (var pi = 0; pi < state.particles.length; pi++) {
+            var pt = state.particles[pi];
+            if (pt.alpha <= 0) continue;
+            var pp = isoProject(pt.x, pt.y, pt.z);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, Math.min(1, pt.alpha));
+            ctx.fillStyle = pt.color || "#facc15";
+            ctx.beginPath();
+            ctx.arc(pp.x, pp.y, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
         }
     }
 

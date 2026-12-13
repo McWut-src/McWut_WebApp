@@ -9,7 +9,21 @@
     var CB_VW = 800;
     var CB_VH = 600;
     var CB_TAU = Math.PI * 2;
-    var CB_MAX_LEVEL = 3;
+    var CB_MAX_LEVEL = 10;
+
+    var CB_LEVEL_TITLES = [
+        "",
+        "NEON GRID",
+        "TWIN BUNKERS",
+        "DIAMOND CORE",
+        "CHEVRON DRIFT",
+        "PINBALL VAULT",
+        "❄ WINTER STAR",
+        "CROSSFIRE LANES",
+        "PRISM FORTRESS",
+        "SUPERNOVA RING",
+        "CYBER CITADEL"
+    ];
 
     var CB_COLORS = {
         cyan:    "#00f0ff",
@@ -275,41 +289,135 @@
         _loadLevel(level) {
             this.bricks.length = 0;
             this.bricksRemaining = 0;
+            this.levelTitle = CB_LEVEL_TITLES[level] || ("SECTOR " + level);
 
             const cols = 11;
-            const rows = level === 1 ? 5 : 6;
-            const left = 60, right = 60, top = 78;
-            const gapX = 6, gapY = 6, bh = 26;
+            const rows = level === 1 ? 5 : (level <= 4 ? 6 : 7);
+            const left = 60, right = 60, top = 76;
+            const gapX = 6, gapY = 6, bh = 24;
             const bw = (CB_VW - left - right - gapX * (cols - 1)) / cols;
+            const midC = (cols - 1) / 2;
 
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
-                    if (level === 2 && r === 0 && c % 3 === 1) continue;
-                    if (level === 3 && r === 0 && c % 4 === 0) continue;
-
+                    let skip = false;
                     let type = "standard";
                     let hp = 1;
+                    let customColor = null;
+                    let moveAmp = 0;
+                    let moveSpeed = 0;
+                    let movePhase = 0;
 
-                    if (level >= 2 && r <= 1) { type = "reinforced"; hp = (level >= 3 && r === 0) ? 3 : 2; }
-                    if (level >= 3 && r === 2) { type = "reinforced"; hp = 2; }
+                    if (level === 2) {
+                        // Twin Bunkers with central laser alley
+                        if (c === 5) skip = true;
+                        if (r <= 1) { type = "reinforced"; hp = 2; }
+                    } else if (level === 3) {
+                        // Diamond Core
+                        const dist = Math.abs(c - midC) + Math.abs(r - 2.5) * 1.15;
+                        if (dist > 5.4) skip = true;
+                        if (dist < 1.8) { type = "tnt"; hp = 1; customColor = CB_COLORS.red; }
+                        else if (r === 0 || Math.abs(c - midC) >= 4) { type = "reinforced"; hp = 2; }
+                    } else if (level === 4) {
+                        // Chevron Drift (moving bottom guard row!)
+                        const vRow = Math.abs(c - midC);
+                        if (r < 5 && (r + Math.floor(vRow * 0.5)) % 4 === 3) skip = true;
+                        if (r === 0) { type = "reinforced"; hp = 2; }
+                        if (r === rows - 1) {
+                            if (c <= 1 || c >= cols - 2) skip = true;
+                            else { moveAmp = 34; moveSpeed = 1.9; movePhase = 0; type = "reinforced"; hp = 2; }
+                        }
+                    } else if (level === 5) {
+                        // Pinball Vault (armored shell around TNT chamber)
+                        const isEdge = (r === 0 || r === rows - 1 || c === 1 || c === cols - 2);
+                        if (c === 0 || c === cols - 1) skip = true;
+                        else if (r >= 2 && r <= 4 && c >= 4 && c <= 6) {
+                            type = (r === 3 && c === 5) ? "tnt" : "carrier";
+                            customColor = type === "tnt" ? CB_COLORS.red : CB_COLORS.amber;
+                        } else if (isEdge && !(r === rows - 1 && (c === 4 || c === 6))) {
+                            type = "reinforced"; hp = 3;
+                        }
+                    } else if (level === 6) {
+                        // ❄ Winter Star / Holiday Evergreen Special!
+                        const dc = Math.abs(c - midC);
+                        if (r === 0) {
+                            if (dc > 0) skip = true;
+                            else { type = "carrier"; customColor = "#fef08a"; } // Gold Star Topper!
+                        } else if (r <= 5) {
+                            if (dc > r) skip = true;
+                            else {
+                                const isOrnament = ((r + c) % 3 === 0);
+                                customColor = isOrnament ? (c % 2 === 0 ? "#ff3b6b" : "#ffb700") : "#00ff66";
+                                if (r === 5 && dc <= 1) { type = "tnt"; customColor = CB_COLORS.red; }
+                                else if (dc === r) { type = "reinforced"; hp = 2; customColor = "#7dd3fc"; }
+                            }
+                        } else {
+                            // Festive gift boxes under the tree
+                            if (dc > 2 || dc === 1) skip = true;
+                            else { type = "reinforced"; hp = 2; customColor = dc === 0 ? "#ffb700" : "#ff007f"; }
+                        }
+                    } else if (level === 7) {
+                        // Crossfire Lanes (alternating counter-drifting conveyor rows)
+                        if (c === 0 || c === cols - 1) skip = true;
+                        else if (r % 2 === 1) {
+                            moveAmp = 38;
+                            moveSpeed = 2.1;
+                            movePhase = r * 1.4;
+                            if (r === 1) { type = "reinforced"; hp = 2; }
+                        } else if (r === 0) {
+                            type = "reinforced"; hp = 3;
+                        }
+                    } else if (level === 8) {
+                        // Prism Fortress
+                        if ((r === 2 || r === 4) && (c === 3 || c === 7)) skip = true;
+                        if (r <= 1) { type = "reinforced"; hp = 3; }
+                        else if (r === rows - 1 && c % 2 === 0) { type = "reinforced"; hp = 2; }
+                    } else if (level === 9) {
+                        // Supernova Ring
+                        const rad = Math.hypot((c - midC) * 0.85, (r - 3) * 1.15);
+                        if (rad > 4.6 || (rad > 1.5 && rad < 2.35)) skip = true;
+                        else if (rad <= 1.5) {
+                            type = (r === 3 && c === 5) ? "tnt" : "reinforced";
+                            hp = type === "tnt" ? 1 : 3;
+                            customColor = type === "tnt" ? CB_COLORS.red : CB_COLORS.amber;
+                        } else if (r === 0 || r === rows - 1) {
+                            moveAmp = 24; moveSpeed = 2.2; movePhase = r;
+                            type = "reinforced"; hp = 2;
+                        }
+                    } else if (level >= 10) {
+                        // Cyber Citadel Finale (4-HP boss crown + moving shield + TNT cores)
+                        if (r === 3 && (c === 2 || c === 5 || c === 8)) {
+                            type = "tnt"; customColor = CB_COLORS.red;
+                        } else if (r === 0) {
+                            type = "reinforced"; hp = 4; customColor = CB_COLORS.magenta;
+                        } else if (r === 1 || (r === rows - 1 && c >= 2 && c <= 8)) {
+                            type = "reinforced"; hp = r === 1 ? 3 : 2;
+                            if (r === rows - 1) { moveAmp = 42; moveSpeed = 2.4; movePhase = 0.5; }
+                        }
+                    }
+
+                    if (skip) continue;
 
                     const x = left + c * (bw + gapX);
                     const y = top + r * (bh + gapY);
 
                     this.bricks.push({
-                        x: x, y: y, w: bw, h: bh,
+                        x: x, baseX: x, y: y, w: bw, h: bh,
                         type: type, hp: hp, maxHp: hp,
-                        color: CB_ROW_COLORS[r % CB_ROW_COLORS.length],
+                        color: customColor || CB_ROW_COLORS[(r + level - 1) % CB_ROW_COLORS.length],
                         alive: true, flash: 0,
-                        seed: Math.random() * 100
+                        seed: Math.random() * 100,
+                        moveAmp: moveAmp, moveSpeed: moveSpeed, movePhase: movePhase,
+                        warpDelay: r * 0.042 + Math.abs(c - midC) * 0.022,
+                        warpT: 0
                     });
                 }
             }
 
-            const tntCount = level >= 2 ? level + 1 : 0;
+            const tntCount = level >= 2 ? Math.min(6, Math.floor(level * 0.75) + 1) : 0;
             for (let i = 0; i < tntCount; i++) this._convertRandomBrick("tnt");
 
-            const carrierCount = 2 + level;
+            const carrierCount = Math.min(8, 2 + Math.ceil(level * 0.65));
             for (let i = 0; i < carrierCount; i++) this._convertRandomBrick("carrier");
 
             this.bricksRemaining = this.bricks.length;
@@ -341,7 +449,7 @@
             this.awaitingLaunch = false;
             const b = this.balls[0];
             if (!b) return;
-            const speed = 400 + (this.level - 1) * 30;
+            const speed = 400 + Math.min(7, this.level - 1) * 24;
             const ang = -Math.PI / 2 + (Math.random() - 0.5) * 0.72;
             b.vx = Math.cos(ang) * speed;
             b.vy = Math.sin(ang) * speed;
@@ -411,6 +519,24 @@
 
             p.sx += (1 - p.sx) * Math.min(1, rawDt * 13);
             p.sy += (1 - p.sy) * Math.min(1, rawDt * 13);
+
+            // Bricks: staggered warp-in entrance animation & drifting conveyor rows
+            for (let bi = 0; bi < this.bricks.length; bi++) {
+                const br = this.bricks[bi];
+                if (!br.alive) continue;
+                if (br.warpDelay > 0) {
+                    br.warpDelay = Math.max(0, br.warpDelay - rawDt);
+                } else if (br.warpT < 1) {
+                    br.warpT = Math.min(1, br.warpT + rawDt / 0.26);
+                }
+                if (br.moveAmp > 0) {
+                    br.x = cbClamp(
+                        br.baseX + Math.sin(this.time * br.moveSpeed + br.movePhase) * br.moveAmp,
+                        24,
+                        CB_VW - 24 - br.w
+                    );
+                }
+            }
 
             // Balls
             for (let i = 0; i < this.balls.length; i++) this.balls[i].fire = this.fireTime > 0;
@@ -883,6 +1009,8 @@
 
         _nextLevel() {
             if (this.level >= CB_MAX_LEVEL) {
+                this.score = Math.min(1000000, this.score + 1500);
+                this._emitScore();
                 this._endRun(true);
                 return;
             }
@@ -894,7 +1022,10 @@
             this.slowMo = 0;
             this.hitStop = Math.max(this.hitStop, 0.1);
             this._addTrauma(0.45);
-            this._addText(CB_VW / 2, CB_VH / 2, "WAVE " + this.level, CB_COLORS.cyan, 42);
+            this._addText(CB_VW / 2, CB_VH / 2 - 14, "WAVE " + this.level + " / " + CB_MAX_LEVEL, CB_COLORS.cyan, 38);
+            if (this.levelTitle) {
+                this._addText(CB_VW / 2, CB_VH / 2 + 26, this.levelTitle, CB_COLORS.amber, 20);
+            }
             this._sfx("levelClear");
         }
 
@@ -1027,20 +1158,37 @@
             for (let i = 0; i < this.bricks.length; i++) {
                 const br = this.bricks[i];
                 if (!br.alive) continue;
+                const wt = br.warpT !== undefined ? br.warpT : 1;
+                if (wt <= 0.001) continue;
+
+                // Elastic warp-in drop & scale
+                const ease = wt >= 1 ? 1 : (1 - Math.pow(1 - wt, 3) * Math.cos(wt * Math.PI * 1.15));
+                const warpAlpha = Math.min(1, wt * 1.6);
+                const yOff = (1 - ease) * -28;
+                const sc = 0.62 + 0.38 * ease;
+
+                ctx.save();
+                if (wt < 1) {
+                    const cx = br.x + br.w * 0.5;
+                    const cy = br.y + br.h * 0.5 + yOff;
+                    ctx.translate(cx, cy);
+                    ctx.scale(sc, sc);
+                    ctx.translate(- (br.x + br.w * 0.5), - (br.y + br.h * 0.5));
+                }
 
                 ctx.globalCompositeOperation = "lighter";
-                ctx.globalAlpha = 0.10 + br.flash * 0.30;
+                ctx.globalAlpha = (0.10 + br.flash * 0.30 + (1 - wt) * 0.35) * warpAlpha;
                 ctx.fillStyle = br.color;
                 cbRoundRect(ctx, br.x - 4, br.y - 4, br.w + 8, br.h + 8, 9);
                 ctx.fill();
                 ctx.globalCompositeOperation = "source-over";
-                ctx.globalAlpha = 1;
+                ctx.globalAlpha = warpAlpha;
 
-                ctx.globalAlpha = 0.20;
+                ctx.globalAlpha = 0.22 * warpAlpha;
                 ctx.fillStyle = br.color;
                 cbRoundRect(ctx, br.x, br.y, br.w, br.h, 6);
                 ctx.fill();
-                ctx.globalAlpha = 1;
+                ctx.globalAlpha = warpAlpha;
 
                 ctx.strokeStyle = br.color;
                 ctx.lineWidth = 2;
@@ -1088,13 +1236,15 @@
                     ctx.globalAlpha = 1;
                 }
 
-                if (br.flash > 0.02) {
-                    ctx.globalAlpha = br.flash * 0.85;
+                if (br.flash > 0.02 || wt < 0.85) {
+                    const wFlash = wt < 0.85 ? (1 - wt / 0.85) * 0.45 : 0;
+                    ctx.globalAlpha = Math.min(0.9, br.flash * 0.85 + wFlash) * warpAlpha;
                     ctx.fillStyle = "#ffffff";
                     cbRoundRect(ctx, br.x, br.y, br.w, br.h, 6);
                     ctx.fill();
                     ctx.globalAlpha = 1;
                 }
+                ctx.restore();
             }
         }
 
@@ -1271,9 +1421,9 @@
             ctx.textBaseline = "top";
 
             ctx.textAlign = "left";
-            ctx.font = 'bold 16px "Courier New", monospace';
-            ctx.fillStyle = "rgba(0,240,255,0.85)";
-            ctx.fillText("WAVE " + this.level, 20, 18);
+            ctx.font = 'bold 15px "Courier New", monospace';
+            ctx.fillStyle = "rgba(0,240,255,0.88)";
+            ctx.fillText("WAVE " + this.level + "/" + CB_MAX_LEVEL + (this.levelTitle ? " · " + this.levelTitle : ""), 20, 18);
 
             ctx.fillStyle = "rgba(255,183,0,0.85)";
             ctx.fillText("SCORE " + this.score, 20, 40);

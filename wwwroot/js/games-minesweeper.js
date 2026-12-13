@@ -362,6 +362,8 @@
     function msFlood(startIdx) {
         var cols = msState.cols;
         var rows = msState.rows;
+        var r0 = Math.floor(startIdx / cols);
+        var c0 = startIdx % cols;
         var queue = [{ idx: startIdx, dist: 0 }];
         var seen = {};
         seen[startIdx] = true;
@@ -375,9 +377,13 @@
             if (!cell || cell.revealed || cell.flagged || cell.mine) {
                 continue;
             }
+            var rc = Math.floor(idx / cols);
+            var ccCur = idx % cols;
+            var radial = Math.hypot(rc - r0, ccCur - c0);
             cell.revealed = true;
             cell.revealT = 0;
-            cell.revealDelay = Math.min(440, item.dist * 17);
+            cell.revealDelay = MS_REDUCED_MOTION ? 0 : Math.min(540, radial * 26);
+            cell.waveDist = radial;
             count++;
             msState.revealedSafe++;
 
@@ -423,6 +429,13 @@
 
         var pos = msCellCenter(atIdx);
         if (count >= 4) {
+            if (!MS_REDUCED_MOTION) {
+                var waveRad = Math.min(Math.max(msState.cssW, msState.cssH) * 0.65, msState.cell * (2.4 + Math.sqrt(count) * 1.15));
+                msSpawnRing(pos.x, pos.y, waveRad, "#38bdf8", 0.58);
+                if (count >= 12) {
+                    msSpawnRing(pos.x, pos.y, waveRad * 0.72, "#a7f3d0", 0.42);
+                }
+            }
             msState.floaters.push({
                 x: pos.x,
                 y: pos.y,
@@ -1042,18 +1055,41 @@
         var px = x + gap;
         var py = y + gap;
 
+        // Pre-flip domino wave swell as the cascade ripple arrives at this covered tile!
+        var crest = 0;
+        if (cell.revealed && cell.revealDelay > 0 && cell.revealDelay < 72) {
+            crest = 1 - (cell.revealDelay / 72);
+        }
+
+        if (crest > 0) {
+            var cx = px + s * 0.5;
+            var cy = py + s * 0.5 - crest * 2.5;
+            context.save();
+            context.translate(cx, cy);
+            context.scale(1 + crest * 0.06, 1 + crest * 0.06);
+            context.translate(-cx, -cy);
+        }
+
         msRoundRect(context, px, py, s, s, radius);
-        context.fillStyle = hovered ? "#2b4a6c" : "#1d2d47";
+        context.fillStyle = crest > 0 ? "#285078" : (hovered ? "#2b4a6c" : "#1d2d47");
         context.fill();
 
-        context.fillStyle = hovered ? "rgba(148, 199, 255, 0.22)" : "rgba(148, 199, 255, 0.13)";
+        context.fillStyle = crest > 0
+            ? "rgba(186, 230, 253, " + (0.18 + crest * 0.34).toFixed(3) + ")"
+            : (hovered ? "rgba(148, 199, 255, 0.22)" : "rgba(148, 199, 255, 0.13)");
         msRoundRect(context, px + 1, py + 1, s - 2, Math.max(2, s * 0.2), radius * 0.7);
         context.fill();
 
-        context.strokeStyle = hovered ? "rgba(125, 211, 252, 0.75)" : "rgba(96, 165, 250, 0.16)";
-        context.lineWidth = hovered ? 1.5 : 1;
+        context.strokeStyle = crest > 0
+            ? "rgba(125, 211, 252, " + (0.35 + crest * 0.6).toFixed(3) + ")"
+            : (hovered ? "rgba(125, 211, 252, 0.75)" : "rgba(96, 165, 250, 0.16)");
+        context.lineWidth = (hovered || crest > 0.2) ? 1.6 : 1;
         msRoundRect(context, px, py, s, s, radius);
         context.stroke();
+
+        if (crest > 0) {
+            context.restore();
+        }
 
         if (cell.flagged) {
             msDrawFlag(context, px + s / 2, py + s / 2, s, cell.flagT);
@@ -1080,11 +1116,13 @@
         var cx = px + s / 2;
         var cy = py + s / 2;
         var progress = msEaseOut(cell.revealT);
-        var scale = 1 + (1 - progress) * 0.16;
+        // Domino card flip & spring settle: folds open horizontally while settling into socket
+        var flipX = 0.28 + 0.72 * progress;
+        var popY = 1 + Math.sin(progress * Math.PI) * 0.12;
 
         context.save();
-        context.translate(cx, cy);
-        context.scale(scale, scale);
+        context.translate(cx, cy - (1 - progress) * 3);
+        context.scale(flipX, popY);
         context.translate(-cx, -cy);
 
         msRoundRect(context, px, py, s, s, radius);
@@ -1112,10 +1150,14 @@
             context.shadowBlur = 0;
         }
 
-        if (cell.revealT < 0.4) {
-            context.fillStyle = "rgba(159, 222, 255, " + (1 - cell.revealT / 0.4) * 0.28 + ")";
+        if (cell.revealT < 0.58) {
+            var crestFade = 1 - cell.revealT / 0.58;
+            context.fillStyle = "rgba(125, 211, 252, " + (crestFade * 0.34).toFixed(3) + ")";
             msRoundRect(context, px, py, s, s, radius);
             context.fill();
+            context.strokeStyle = "rgba(186, 230, 253, " + (crestFade * 0.72).toFixed(3) + ")";
+            context.lineWidth = 1.5;
+            ctxStrokeSafe(context);
         }
         context.restore();
 
@@ -1125,6 +1167,10 @@
             msRoundRect(context, px, py, s, s, radius);
             context.stroke();
         }
+    }
+
+    function ctxStrokeSafe(context) {
+        context.stroke();
     }
 
     function msDrawParticles(context) {

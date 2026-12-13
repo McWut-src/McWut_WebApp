@@ -18,6 +18,10 @@
     <EmbeddedResource Remove="tests\**" />
     <Content Remove="tests\**" />
     <None Remove="tests\**" />
+    <Compile Remove="games-src\**" />
+    <EmbeddedResource Remove="games-src\**" />
+    <Content Remove="games-src\**" />
+    <None Remove="games-src\**" />
   </ItemGroup>
 
   <ItemGroup>

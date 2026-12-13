@@ -547,10 +547,22 @@
             x: x,
             y: y,
             radius: this.baseRadius,
-            maxRadius: this.baseRadius + 140 * this.scale,
-            alpha: 0.85,
+            maxRadius: this.baseRadius + 150 * this.scale,
+            alpha: 0.92,
+            width: 3.8,
             color: color || "#a050ff"
         });
+        if (this.cascadeCount >= 2 || this.multiplier >= 2) {
+            this.shockwaves.push({
+                x: x,
+                y: y,
+                radius: this.baseRadius * 0.85,
+                maxRadius: this.baseRadius + 195 * this.scale,
+                alpha: 0.72,
+                width: 2.2,
+                color: "#e0f2fe"
+            });
+        }
     };
 
     HextrisGame.prototype._spawnBlockParticles = function (face, level, color) {
@@ -719,16 +731,26 @@
         }
         ctx.restore();
 
-        // Shockwaves
+        // Hexagonal Neon Shockwaves aligned to core rotation
         for (var swi = 0; swi < this.shockwaves.length; swi++) {
             var swk = this.shockwaves[swi];
+            ctx.save();
             ctx.strokeStyle = swk.color;
-            ctx.lineWidth = 3.5;
-            ctx.globalAlpha = swk.alpha;
+            ctx.shadowColor = swk.color;
+            ctx.shadowBlur = 14;
+            ctx.lineWidth = swk.width || 3.5;
+            ctx.globalAlpha = Math.max(0, swk.alpha);
             ctx.beginPath();
-            ctx.arc(swk.x, swk.y, swk.radius, 0, Math.PI * 2);
+            for (var hSide = 0; hSide < 6; hSide++) {
+                var hAng = this.currentAngle + hSide * (Math.PI / 3);
+                var hx = swk.x + Math.cos(hAng) * swk.radius;
+                var hy = swk.y + Math.sin(hAng) * swk.radius;
+                if (hSide === 0) ctx.moveTo(hx, hy);
+                else ctx.lineTo(hx, hy);
+            }
+            ctx.closePath();
             ctx.stroke();
-            ctx.globalAlpha = 1.0;
+            ctx.restore();
         }
 
         // Particles

@@ -14,6 +14,8 @@
     var wwTabOfficial = document.getElementById("ww-tab-official");
     var wwTabLevels = document.getElementById("ww-tab-levels");
     var wwTabEditor = document.getElementById("ww-tab-editor");
+    var wwCupBar = document.getElementById("ww-cup-bar");
+    var wwNextStageBtn = document.getElementById("ww-next-stage-btn");
     var wwLevelsCountBadge = document.getElementById("ww-levels-count");
     var wwCustomPlayingBar = document.getElementById("ww-custom-playing-bar");
     var wwCustomTitleLabel = document.getElementById("ww-custom-title-label");
@@ -118,6 +120,8 @@
         active: false,
         mode: "idle", // "idle" | "playing" | "gameover" | "editor"
         playContext: "official", // "official" | "custom" | "editor-test"
+        officialStageIdx: 0,
+        cupProgress: {},         // { [stageId]: { cleared: bool, stars: int, best: int } }
         customLevelMeta: null,   // GameCustomLevelSummaryView when playing a member level
         customLevelData: null,   // Parsed JSON payload when playing a member level
         communityLevels: [],
@@ -827,6 +831,9 @@
 
         return {
             isOfficial: true,
+            theme: "meadow",
+            baseBonus: 2000,
+            stageTitle: "1. Sunny Meadows",
             finishX: WW_FINISH_X,
             finishY: wwFindGroundYAtX(segments, WW_FINISH_X, 430),
             segments: segments,
@@ -843,6 +850,378 @@
             stars: stars,
             spikes: spikes
         };
+    }
+
+    try {
+        var rawWwCup = localStorage.getItem("mcwut-ww-cup");
+        if (rawWwCup) {
+            wwState.cupProgress = JSON.parse(rawWwCup) || {};
+        }
+    } catch (e) {}
+
+    var WW_OFFICIAL_STAGES = [
+        {
+            id: "sunny-meadows",
+            shortLabel: "1. Meadows",
+            title: "Stage 1: Sunny Meadows",
+            badge: "STUNT CUP · STAGE 1 / 6",
+            desc: "Warm-up rolling hills, canyon turbo jump, classic 360° Sonic loop, see-saw dip, and TNT crate pyramid!",
+            theme: "meadow",
+            baseBonus: 2000,
+            build: wwBuildCourse
+        },
+        {
+            id: "wrecking-bridge",
+            shortLabel: "2. Bridges",
+            title: "Stage 2: Wrecking Bridge Canyon",
+            badge: "STUNT CUP · STAGE 2 / 6",
+            desc: "Vault springboards onto high-altitude steel truss bridges for star streaks while dodging swinging canyon pendulums!",
+            theme: "canyon",
+            baseBonus: 2200,
+            data: {
+                finishX: 4750,
+                strips: [
+                    { pts: [[-140, 420], [320, 420], [560, 385], [840, 425], [1160, 470], [1680, 470], [1980, 420], [2540, 420], [2860, 480], [3440, 480], [3760, 420], [4120, 390], [4420, 420], [5250, 420]] },
+                    { pts: [[940, 305], [1320, 295], [1700, 305], [1860, 355]], bridge: true },
+                    { pts: [[2660, 295], [3080, 285], [3480, 300]], bridge: true, boost: true },
+                    { pts: [[3960, 412], [4160, 340]], boost: true }
+                ],
+                loops: [],
+                springs: [
+                    { x: 810, y: 423, w: 66 },
+                    { x: 2510, y: 420, w: 68 },
+                    { x: 3560, y: 455, w: 64 }
+                ],
+                wreckingBalls: [
+                    { pivotX: 1320, pivotY: 95, length: 185, radius: 27, amp: 0.72, speed: 2.1, phase: 0.2 },
+                    { pivotX: 3080, pivotY: 85, length: 180, radius: 28, amp: 0.75, speed: 2.3, phase: 1.7 },
+                    { pivotX: 4320, pivotY: 135, length: 215, radius: 28, amp: 0.68, speed: 2.2, phase: 0.9 }
+                ],
+                crates: [
+                    { x: 1460, y: 470 }, { x: 1496, y: 470 }, { x: 1478, y: 436 },
+                    { x: 4510, y: 420 }, { x: 4546, y: 420 }, { x: 4528, y: 386 }
+                ],
+                tntCrates: [
+                    { x: 1532, y: 470 },
+                    { x: 4582, y: 420 }
+                ],
+                checkpoints: [
+                    { x: 1960, y: 420 },
+                    { x: 3760, y: 420 }
+                ],
+                fans: [],
+                seesaws: [
+                    { x: 2220, y: 405, len: 200 }
+                ],
+                spikes: [
+                    { x: 1220, y: 470, w: 64 },
+                    { x: 3180, y: 480, w: 64 }
+                ],
+                stars: [
+                    { x: 560, y: 330 }, { x: 1020, y: 245 }, { x: 1180, y: 235 }, { x: 1520, y: 245 }, { x: 1660, y: 250 },
+                    { x: 2220, y: 335 }, { x: 2760, y: 235 }, { x: 2940, y: 225 }, { x: 3220, y: 225 }, { x: 3400, y: 240 },
+                    { x: 3820, y: 350 }, { x: 4220, y: 245 }, { x: 4340, y: 235 }, { x: 4620, y: 365 }, { x: 4690, y: 365 }
+                ]
+            }
+        },
+        {
+            id: "sky-fan-summit",
+            shortLabel: "3. Sky-Fan",
+            title: "Stage 3: Sky-Fan Summit",
+            badge: "STUNT CUP · STAGE 3 / 6",
+            desc: "Ride powerful vertical air-updraft canyons across floating sky islands and balance across twin tilting see-saws!",
+            theme: "sky",
+            baseBonus: 2400,
+            data: {
+                finishX: 4900,
+                strips: [
+                    { pts: [[-140, 420], [340, 420], [640, 390], [880, 415]], boost: false },
+                    { pts: [[880, 415], [1140, 330]], boost: true },
+                    { pts: [[1140, 535], [1760, 535], [1940, 345], [2200, 345], [2260, 475], [2740, 475], [2840, 380], [3220, 380]] },
+                    { pts: [[1420, 290], [1740, 290]], bridge: true },
+                    { pts: [[3220, 380], [3440, 315]], boost: true },
+                    { pts: [[3440, 530], [4040, 530], [4220, 395], [4620, 420], [5400, 420]] },
+                    { pts: [[3700, 275], [4060, 295]], bridge: true, boost: true }
+                ],
+                loops: [],
+                springs: [
+                    { x: 1680, y: 535, w: 72 },
+                    { x: 2680, y: 475, w: 68 },
+                    { x: 3960, y: 530, w: 72 }
+                ],
+                wreckingBalls: [
+                    { pivotX: 3040, pivotY: 110, length: 200, radius: 27, amp: 0.65, speed: 2.0, phase: 0.5 }
+                ],
+                crates: [
+                    { x: 2040, y: 345 }, { x: 2076, y: 345 },
+                    { x: 4460, y: 410 }, { x: 4496, y: 412 }, { x: 4478, y: 376 }
+                ],
+                tntCrates: [
+                    { x: 4532, y: 414 }
+                ],
+                checkpoints: [
+                    { x: 1980, y: 345 },
+                    { x: 3180, y: 380 }
+                ],
+                fans: [
+                    { x: 1260, y: 535, w: 125, h: 340, power: 1920 },
+                    { x: 1410, y: 535, w: 125, h: 340, power: 1920 },
+                    { x: 3550, y: 530, w: 130, h: 350, power: 1960 },
+                    { x: 3710, y: 530, w: 130, h: 350, power: 1960 }
+                ],
+                seesaws: [
+                    { x: 2370, y: 365, len: 205 },
+                    { x: 2610, y: 365, len: 205 }
+                ],
+                spikes: [
+                    { x: 2490, y: 475, w: 64 }
+                ],
+                stars: [
+                    { x: 640, y: 330 }, { x: 1230, y: 235 }, { x: 1350, y: 205 }, { x: 1520, y: 230 }, { x: 1660, y: 230 },
+                    { x: 2370, y: 295 }, { x: 2610, y: 295 }, { x: 3040, y: 320 },
+                    { x: 3530, y: 215 }, { x: 3670, y: 195 }, { x: 3820, y: 215 }, { x: 3980, y: 235 },
+                    { x: 4260, y: 325 }, { x: 4680, y: 365 }, { x: 4780, y: 365 }, { x: 4850, y: 365 }
+                ]
+            }
+        },
+        {
+            id: "twin-loop-coaster",
+            shortLabel: "4. Twin-Loop",
+            title: "Stage 4: Twin-Loop Coaster",
+            badge: "STUNT CUP · STAGE 4 / 6",
+            desc: "Full-throttle synthwave rollercoaster featuring two back-to-back 360° Sonic loops, turbo chutes, and mega-flip ramps!",
+            theme: "neon",
+            baseBonus: 2600,
+            data: {
+                finishX: 5100,
+                strips: [
+                    { pts: [[-140, 380], [280, 380], [520, 360]] },
+                    { pts: [[520, 360], [980, 430], [1180, 430]], boost: true },
+                    { pts: [[1600, 430], [1860, 375], [2120, 435], [2380, 370], [2640, 430]] },
+                    { pts: [[2640, 430], [3020, 430]], boost: true },
+                    { pts: [[3480, 430], [3820, 430], [4080, 345]], boost: true },
+                    { pts: [[4080, 495], [4420, 495], [4620, 425], [5600, 425]] }
+                ],
+                loops: [
+                    { x: 1360, y: 280, r: 150 },
+                    { x: 3220, y: 265, r: 165 }
+                ],
+                springs: [
+                    { x: 2120, y: 435, w: 68 },
+                    { x: 4320, y: 495, w: 70 }
+                ],
+                wreckingBalls: [
+                    { pivotX: 2380, pivotY: 110, length: 195, radius: 27, amp: 0.7, speed: 2.3, phase: 0.4 },
+                    { pivotX: 4740, pivotY: 120, length: 220, radius: 29, amp: 0.72, speed: 2.5, phase: 1.6 }
+                ],
+                crates: [
+                    { x: 1860, y: 375 }, { x: 1896, y: 377 },
+                    { x: 4860, y: 425 }, { x: 4896, y: 425 }, { x: 4932, y: 425 },
+                    { x: 4878, y: 391 }, { x: 4914, y: 391 }
+                ],
+                tntCrates: [
+                    { x: 4896, y: 357 }
+                ],
+                checkpoints: [
+                    { x: 1720, y: 405 },
+                    { x: 3640, y: 430 }
+                ],
+                fans: [
+                    { x: 4210, y: 495, w: 115, h: 280, power: 1820 }
+                ],
+                seesaws: [],
+                spikes: [
+                    { x: 2540, y: 412, w: 64 }
+                ],
+                stars: [
+                    { x: 760, y: 355 }, { x: 1360, y: 155 }, { x: 1235, y: 275 }, { x: 1485, y: 275 },
+                    { x: 1860, y: 315 }, { x: 2230, y: 275 }, { x: 2840, y: 380 },
+                    { x: 3220, y: 125 }, { x: 3080, y: 260 }, { x: 3360, y: 260 },
+                    { x: 4180, y: 235 }, { x: 4300, y: 210 }, { x: 4420, y: 235 },
+                    { x: 4650, y: 370 }, { x: 4980, y: 370 }, { x: 5040, y: 370 }
+                ]
+            }
+        },
+        {
+            id: "tnt-demolition",
+            shortLabel: "5. TNT Yard",
+            title: "Stage 5: TNT Demolition Yard",
+            badge: "STUNT CUP · STAGE 5 / 6",
+            desc: "Blast through 4 chain-reaction TNT crate bunkers, vault bouncy spike gauntlets, and bank massive ragdoll stunts!",
+            theme: "industrial",
+            baseBonus: 2800,
+            data: {
+                finishX: 5200,
+                strips: [
+                    { pts: [[-140, 420], [340, 420], [620, 370], [880, 420], [1360, 420], [1640, 355], [1920, 420], [2480, 420]] },
+                    { pts: [[2480, 420], [2720, 335]], boost: true },
+                    { pts: [[2720, 495], [3120, 495], [3260, 420], [3880, 420], [4140, 360], [4380, 420], [5650, 420]] },
+                    { pts: [[2840, 315], [3180, 335]], bridge: true }
+                ],
+                loops: [
+                    { x: 3620, y: 270, r: 150 }
+                ],
+                springs: [
+                    { x: 1180, y: 420, w: 66 },
+                    { x: 2160, y: 420, w: 66 },
+                    { x: 4140, y: 360, w: 66 }
+                ],
+                wreckingBalls: [
+                    { pivotX: 1640, pivotY: 95, length: 195, radius: 28, amp: 0.74, speed: 2.35, phase: 0.1 },
+                    { pivotX: 4680, pivotY: 115, length: 225, radius: 30, amp: 0.76, speed: 2.5, phase: 1.8 }
+                ],
+                crates: [
+                    { x: 940, y: 420 }, { x: 1012, y: 420 }, { x: 958, y: 386 }, { x: 994, y: 386 },
+                    { x: 1980, y: 420 }, { x: 2052, y: 420 }, { x: 2016, y: 386 },
+                    { x: 3310, y: 420 }, { x: 3382, y: 420 },
+                    { x: 4860, y: 420 }, { x: 4932, y: 420 }, { x: 4878, y: 386 }, { x: 4914, y: 386 }
+                ],
+                tntCrates: [
+                    { x: 976, y: 420 },
+                    { x: 2016, y: 420 },
+                    { x: 3346, y: 420 },
+                    { x: 4896, y: 420 }, { x: 4896, y: 352 }
+                ],
+                checkpoints: [
+                    { x: 1880, y: 420 },
+                    { x: 3860, y: 420 }
+                ],
+                fans: [
+                    { x: 2920, y: 495, w: 120, h: 270, power: 1850 }
+                ],
+                seesaws: [],
+                spikes: [
+                    { x: 1290, y: 420, w: 68 },
+                    { x: 2280, y: 420, w: 68 },
+                    { x: 4290, y: 398, w: 68 }
+                ],
+                stars: [
+                    { x: 620, y: 310 }, { x: 976, y: 325 }, { x: 1290, y: 280 }, { x: 1640, y: 300 },
+                    { x: 2016, y: 325 }, { x: 2280, y: 275 }, { x: 2860, y: 245 }, { x: 3020, y: 255 },
+                    { x: 3620, y: 145 }, { x: 3495, y: 265 }, { x: 3745, y: 265 },
+                    { x: 4260, y: 240 }, { x: 4380, y: 260 }, { x: 4896, y: 295 }, { x: 5060, y: 365 }, { x: 5130, y: 365 }
+                ]
+            }
+        },
+        {
+            id: "alpine-ski-jump",
+            shortLabel: "6. ❄ Ski-Jump",
+            title: "Stage 6: Alpine Holiday Ski-Jump",
+            badge: "WINTER FINALE · STAGE 6 / 6",
+            desc: "Holiday Special! Carve snowy moguls, spin the 360° Ice Loop, smash festive gift boxes, and soar off the giant Olympic Ski-Jump!",
+            theme: "winter",
+            baseBonus: 3000,
+            data: {
+                finishX: 5450,
+                strips: [
+                    { pts: [[-140, 420], [280, 420], [520, 370], [760, 425], [1000, 365], [1260, 430]] },
+                    { pts: [[1260, 430], [1360, 430]], boost: true },
+                    { pts: [[1760, 430], [2060, 355], [2380, 265]] },
+                    { pts: [[2380, 265], [2780, 380], [2980, 390], [3160, 305]], boost: true },
+                    { pts: [[3160, 535], [3780, 535], [3980, 415], [4380, 415], [4680, 365], [4960, 425], [5850, 425]] },
+                    { pts: [[3480, 305], [3860, 345]], bridge: true }
+                ],
+                loops: [
+                    { x: 1540, y: 280, r: 150 }
+                ],
+                springs: [
+                    { x: 760, y: 425, w: 66 },
+                    { x: 3680, y: 535, w: 72 },
+                    { x: 4980, y: 425, w: 68 }
+                ],
+                wreckingBalls: [
+                    { pivotX: 2140, pivotY: 70, length: 195, radius: 28, amp: 0.68, speed: 2.1, phase: 0.4 },
+                    { pivotX: 4460, pivotY: 110, length: 220, radius: 30, amp: 0.74, speed: 2.35, phase: 1.5 }
+                ],
+                crates: [
+                    { x: 1860, y: 405 }, { x: 1896, y: 396 }, { x: 1878, y: 366 },
+                    { x: 4160, y: 415 }, { x: 4196, y: 415 }, { x: 4232, y: 415 },
+                    { x: 5160, y: 425 }, { x: 5232, y: 425 }, { x: 5178, y: 391 }, { x: 5214, y: 391 }
+                ],
+                tntCrates: [
+                    { x: 4196, y: 381 },
+                    { x: 5196, y: 425 }
+                ],
+                checkpoints: [
+                    { x: 2360, y: 268 },
+                    { x: 4020, y: 415 }
+                ],
+                fans: [
+                    { x: 3320, y: 535, w: 140, h: 350, power: 1950 },
+                    { x: 3490, y: 535, w: 140, h: 350, power: 1950 }
+                ],
+                seesaws: [
+                    { x: 4680, y: 350, len: 210 }
+                ],
+                spikes: [
+                    { x: 3240, y: 535, w: 64 }
+                ],
+                stars: [
+                    { x: 520, y: 315 }, { x: 880, y: 285 }, { x: 1000, y: 305 },
+                    { x: 1540, y: 155 }, { x: 1415, y: 275 }, { x: 1665, y: 275 },
+                    { x: 2240, y: 235 }, { x: 2620, y: 305 }, { x: 2860, y: 335 },
+                    { x: 3260, y: 215 }, { x: 3390, y: 180 }, { x: 3530, y: 195 }, { x: 3670, y: 235 }, { x: 3800, y: 275 },
+                    { x: 4196, y: 325 }, { x: 4680, y: 285 }, { x: 5080, y: 305 },
+                    { x: 5196, y: 330 }, { x: 5330, y: 370 }, { x: 5395, y: 370 }
+                ]
+            }
+        }
+    ];
+
+    function wwBuildOfficialStage(stageIdx) {
+        var idx = Math.max(0, Math.min(WW_OFFICIAL_STAGES.length - 1, stageIdx || 0));
+        var def = WW_OFFICIAL_STAGES[idx];
+        var built = def.build ? def.build() : wwBuildCustomCourse(def.data);
+        built.isOfficial = true;
+        built.stageIdx = idx;
+        built.stageId = def.id;
+        built.stageTitle = def.title;
+        built.theme = def.theme || "meadow";
+        built.baseBonus = def.baseBonus || 2000;
+        return built;
+    }
+
+    function wwRenderCupBar() {
+        if (!wwCupBar) return;
+        var esc = window.mcwut.esc;
+        var html = "";
+        for (var i = 0; i < WW_OFFICIAL_STAGES.length; i++) {
+            var st = WW_OFFICIAL_STAGES[i];
+            var prog = wwState.cupProgress[st.id];
+            var isAct = wwState.officialStageIdx === i;
+            var cls = "ww-cup-pill" + (isAct ? " is-active" : "") + (prog && prog.cleared ? " is-cleared" : "") + (st.theme === "winter" ? " is-winter" : "");
+            var check = prog && prog.cleared ? ' <span class="ww-cup-check">&#x2713;</span>' : "";
+            var starNote = prog && prog.stars > 0 ? ' <span class="ww-cup-stars">&#x2605;' + prog.stars + "</span>" : "";
+            html +=
+                '<button type="button" class="' + cls + '" data-ww-stage="' + i + '" role="tab" aria-selected="' + (isAct ? "true" : "false") + '" title="' + esc(st.title) + '">' +
+                esc(st.shortLabel) + starNote + check +
+                "</button>";
+        }
+        wwCupBar.innerHTML = html;
+    }
+
+    function wwSelectOfficialStage(idx, autoStart) {
+        wwState.officialStageIdx = Math.max(0, Math.min(WW_OFFICIAL_STAGES.length - 1, idx || 0));
+        wwState.playContext = "official";
+        wwState.customLevelMeta = null;
+        wwState.customLevelData = null;
+        if (wwLevelsOverlay) wwLevelsOverlay.hidden = true;
+        if (wwPublishOverlay) wwPublishOverlay.hidden = true;
+        if (wwOverOverlay) wwOverOverlay.hidden = true;
+
+        var def = WW_OFFICIAL_STAGES[wwState.officialStageIdx];
+        if (autoStart) {
+            wwStartGame();
+        } else {
+            wwResetWorld();
+            wwState.mode = "idle";
+            if (wwStartBadge) wwStartBadge.textContent = def.badge;
+            if (wwStartTitle) wwStartTitle.textContent = def.title;
+            if (wwStartDesc) wwStartDesc.textContent = def.desc;
+            if (wwStartOverlay) wwStartOverlay.hidden = false;
+            wwSyncModeUi();
+            wwRender();
+        }
     }
 
     function wwBuildCustomCourse(raw) {
@@ -1753,7 +2132,8 @@
     function wwComputeLiveScore(completed) {
         var span = Math.max(400, wwState.finishX - WW_START_X);
         var progress = Math.max(0, Math.min(1, (wwState.maxDistX - WW_START_X) / span));
-        var basePts = completed ? 2000 : Math.round(progress * 800);
+        var clearBase = (wwState.course && wwState.course.baseBonus) ? wwState.course.baseBonus : 2000;
+        var basePts = completed ? clearBase : Math.round(progress * 800);
         var timeBonus = completed
             ? Math.max(0, Math.min(3000, Math.round(((45.0 - Math.max(8.0, wwState.elapsed)) / 37.0) * 3000)))
             : 0;
@@ -2761,10 +3141,36 @@
                 ? (wwState.bullseyeHit ? "Bullseye Finish!" : (babyPts > 0 ? "Baby Delivered!" : "Checkered Flag!"))
                 : "Wiped Out!";
         }
+        var clearBase = (wwState.course && wwState.course.baseBonus) ? wwState.course.baseBonus : 2000;
+
+        // Persist Stunt Cup stage progress when playing official courses
+        if (wwState.playContext === "official" && wwState.course && wwState.course.stageId) {
+            var sid = wwState.course.stageId;
+            var prevProg = wwState.cupProgress[sid] || { cleared: false, stars: 0, best: 0 };
+            wwState.cupProgress[sid] = {
+                cleared: prevProg.cleared || !!completed,
+                stars: Math.max(prevProg.stars || 0, wwState.starsCollected || 0),
+                best: Math.max(prevProg.best || 0, finalScore || 0)
+            };
+            try {
+                localStorage.setItem("mcwut-ww-cup", JSON.stringify(wwState.cupProgress));
+            } catch (e) {}
+            wwRenderCupBar();
+        }
+
+        if (wwNextStageBtn) {
+            var canAdvance = completed && wwState.playContext === "official" && wwState.officialStageIdx < WW_OFFICIAL_STAGES.length - 1;
+            wwNextStageBtn.hidden = !canAdvance;
+            if (canAdvance) {
+                var nextDef = WW_OFFICIAL_STAGES[wwState.officialStageIdx + 1];
+                wwNextStageBtn.innerHTML = "Next: " + window.mcwut.esc(nextDef.shortLabel) + " &rarr;";
+            }
+        }
+
         if (wwOverBreakdown) {
             if (completed) {
                 wwOverBreakdown.textContent =
-                    "Course +2000 · Time +" + timeBonus + " · Stars +" + starPts + " · Stunts +" + wwState.stuntPts +
+                    "Course +" + clearBase + " · Time +" + timeBonus + " · Stars +" + starPts + " · Stunts +" + wwState.stuntPts +
                     (babyPts > 0 ? " · Baby +" + babyPts : (wwState.bullseyeHit ? " · Bullseye +650" : " · Baby lost")) +
                     " (" + wwFormatTime(wwState.elapsed) + ")";
             } else {
@@ -2934,22 +3340,55 @@
         ctx.save();
         ctx.scale(wwState.dpr, wwState.dpr);
 
-        // 1. Sky Gradient & Parallax Mountains / Clouds
+        // 1. Sky Gradient & Parallax Mountains / Clouds (Biome-Aware across 6 Stunt Cup Stages)
+        var theme = course.theme || "meadow";
         var sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, "#0b192e");
-        sky.addColorStop(0.55, "#15365e");
-        sky.addColorStop(1, "#255885");
+        if (theme === "canyon") {
+            sky.addColorStop(0, "#240d1e");
+            sky.addColorStop(0.55, "#5c2135");
+            sky.addColorStop(1, "#a84a2d");
+        } else if (theme === "sky") {
+            sky.addColorStop(0, "#08203e");
+            sky.addColorStop(0.55, "#114b8a");
+            sky.addColorStop(1, "#3898d4");
+        } else if (theme === "neon") {
+            sky.addColorStop(0, "#120726");
+            sky.addColorStop(0.55, "#2b1055");
+            sky.addColorStop(1, "#5b1c7a");
+        } else if (theme === "industrial") {
+            sky.addColorStop(0, "#1a0f0e");
+            sky.addColorStop(0.55, "#3b1f18");
+            sky.addColorStop(1, "#6b331d");
+        } else if (theme === "winter") {
+            sky.addColorStop(0, "#051122");
+            sky.addColorStop(0.52, "#0d284a");
+            sky.addColorStop(1, "#1e4d7b");
+        } else {
+            sky.addColorStop(0, "#0b192e");
+            sky.addColorStop(0.55, "#15365e");
+            sky.addColorStop(1, "#255885");
+        }
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, w, h);
 
-        // Parallax sun/moon glow
-        ctx.fillStyle = "rgba(250, 204, 21, 0.14)";
+        // Parallax sun/moon/aurora glow
+        ctx.fillStyle = theme === "winter" ? "rgba(186, 230, 253, 0.20)" : (theme === "neon" ? "rgba(236, 72, 153, 0.18)" : "rgba(250, 204, 21, 0.14)");
         ctx.beginPath();
         ctx.arc(w * 0.78 - (wwState.camX * 0.02) % 120, h * 0.22, 54, 0, Math.PI * 2);
         ctx.fill();
 
-        // Parallax mountain silhouettes
-        ctx.fillStyle = "rgba(15, 32, 58, 0.75)";
+        if (theme === "winter") {
+            // Subtle northern-lights aurora ribbon across upper sky
+            var aur = ctx.createLinearGradient(0, h * 0.08, 0, h * 0.36);
+            aur.addColorStop(0, "rgba(52, 211, 153, 0)");
+            aur.addColorStop(0.5, "rgba(56, 189, 248, 0.13)");
+            aur.addColorStop(1, "rgba(52, 211, 153, 0)");
+            ctx.fillStyle = aur;
+            ctx.fillRect(0, h * 0.08, w, h * 0.28);
+        }
+
+        // Parallax mountain silhouettes (snow-capped in winter!)
+        ctx.fillStyle = theme === "winter" ? "rgba(22, 49, 82, 0.85)" : "rgba(15, 32, 58, 0.75)";
         ctx.beginPath();
         ctx.moveTo(0, h);
         var mShift = -(wwState.camX * 0.12) % 260;
@@ -2960,6 +3399,31 @@
         ctx.lineTo(w, h);
         ctx.closePath();
         ctx.fill();
+
+        if (theme === "winter") {
+            ctx.fillStyle = "rgba(240, 249, 255, 0.68)";
+            for (var scMx = mShift - 260; scMx <= w + 260; scMx += 130) {
+                ctx.beginPath();
+                ctx.moveTo(scMx + 65, h * 0.48);
+                ctx.lineTo(scMx + 43, h * 0.56);
+                ctx.lineTo(scMx + 56, h * 0.55);
+                ctx.lineTo(scMx + 65, h * 0.57);
+                ctx.lineTo(scMx + 75, h * 0.55);
+                ctx.lineTo(scMx + 87, h * 0.56);
+                ctx.closePath();
+                ctx.fill();
+            }
+            // Gentle ambient falling alpine snow specks
+            var snowNow = performance.now() * 0.001;
+            ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+            for (var sf = 0; sf < 30; sf++) {
+                var sfx = ((sf * 97 + Math.sin(snowNow * 0.8 + sf) * 18 - wwState.camX * 0.25) % w + w) % w;
+                var sfy = ((sf * 53 + snowNow * (22 + (sf % 5) * 6)) % h);
+                ctx.beginPath();
+                ctx.arc(sfx, sfy, 1.2 + (sf % 3) * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
 
         // World Camera Transform
         var baseScale = Math.max(0.56, Math.min(1.08, Math.min(w / 760, h / 440)));
@@ -3128,13 +3592,13 @@
                 for (var sp2 = 1; sp2 < strip.length; sp2++) {
                     ctx.lineTo(strip[sp2][0], strip[sp2][1]);
                 }
-                ctx.strokeStyle = gsObj.boost ? "#facc15" : "#22c55e";
+                ctx.strokeStyle = gsObj.boost ? "#facc15" : (theme === "winter" ? "#e0f2fe" : (theme === "neon" ? "#d946ef" : (theme === "canyon" ? "#f97316" : "#22c55e")));
                 ctx.lineWidth = 8;
                 ctx.lineCap = "round";
                 ctx.lineJoin = "round";
                 ctx.stroke();
 
-                ctx.strokeStyle = gsObj.boost ? "#22d3ee" : "#86efac";
+                ctx.strokeStyle = gsObj.boost ? "#22d3ee" : (theme === "winter" ? "#ffffff" : (theme === "neon" ? "#f0abfc" : (theme === "canyon" ? "#fdba74" : "#86efac")));
                 ctx.lineWidth = 2.4;
                 ctx.stroke();
             }
@@ -3383,23 +3847,39 @@
             wwDrawSpikes(ctx, spkObj.x, spkObj.y, spkObj.w, spkObj.anim);
         }
 
-        // 5. Breakable Crates
+        // 5. Breakable Crates (Gift-Wrapped Holiday Boxes in Winter Stage!)
         for (var cIdx = 0; cIdx < course.crates.length; cIdx++) {
             var cr = course.crates[cIdx];
             if (!cr.intact || cr.x + 50 < visLeft || cr.x - 50 > visRight) continue;
             var leftX = cr.x - cr.w * 0.5;
             var topCrY = cr.y - cr.h;
-            ctx.fillStyle = "#b45309";
-            ctx.fillRect(leftX, topCrY, cr.w, cr.h);
-            ctx.strokeStyle = "#fbbf24";
-            ctx.lineWidth = 2.5;
-            ctx.strokeRect(leftX + 1.5, topCrY + 1.5, cr.w - 3, cr.h - 3);
-            ctx.beginPath();
-            ctx.moveTo(leftX + 3, topCrY + 3);
-            ctx.lineTo(leftX + cr.w - 3, topCrY + cr.h - 3);
-            ctx.moveTo(leftX + cr.w - 3, topCrY + 3);
-            ctx.lineTo(leftX + 3, topCrY + cr.h - 3);
-            ctx.stroke();
+            if (theme === "winter") {
+                ctx.fillStyle = cIdx % 2 === 0 ? "#dc2626" : "#15803d";
+                ctx.fillRect(leftX, topCrY, cr.w, cr.h);
+                ctx.strokeStyle = "#fde047";
+                ctx.lineWidth = 2;
+                ctx.strokeRect(leftX + 1, topCrY + 1, cr.w - 2, cr.h - 2);
+                // Golden gift cross-ribbon & bow
+                ctx.fillStyle = "#facc15";
+                ctx.fillRect(cr.x - 3, topCrY + 1, 6, cr.h - 2);
+                ctx.fillRect(leftX + 1, topCrY + cr.h * 0.5 - 3, cr.w - 2, 6);
+                ctx.beginPath();
+                ctx.arc(cr.x - 4, topCrY - 1, 3.5, 0, Math.PI * 2);
+                ctx.arc(cr.x + 4, topCrY - 1, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.fillStyle = "#b45309";
+                ctx.fillRect(leftX, topCrY, cr.w, cr.h);
+                ctx.strokeStyle = "#fbbf24";
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(leftX + 1.5, topCrY + 1.5, cr.w - 3, cr.h - 3);
+                ctx.beginPath();
+                ctx.moveTo(leftX + 3, topCrY + 3);
+                ctx.lineTo(leftX + cr.w - 3, topCrY + cr.h - 3);
+                ctx.moveTo(leftX + cr.w - 3, topCrY + 3);
+                ctx.lineTo(leftX + 3, topCrY + cr.h - 3);
+                ctx.stroke();
+            }
         }
 
         // 5b. Explosive TNT Crates
@@ -3447,18 +3927,28 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Wrecking Sphere
+            // Wrecking Sphere (Holiday Bauble Ornament in Winter Stage!)
             var ballGrad = ctx.createRadialGradient(bx - 8, by - 8, 4, bx, by, wb.radius);
-            ballGrad.addColorStop(0, "#64748b");
-            ballGrad.addColorStop(0.65, "#1e293b");
-            ballGrad.addColorStop(1, "#090d16");
+            if (theme === "winter") {
+                ballGrad.addColorStop(0, "#fda4af");
+                ballGrad.addColorStop(0.55, "#e11d48");
+                ballGrad.addColorStop(1, "#881337");
+            } else {
+                ballGrad.addColorStop(0, "#64748b");
+                ballGrad.addColorStop(0.65, "#1e293b");
+                ballGrad.addColorStop(1, "#090d16");
+            }
             ctx.fillStyle = ballGrad;
             ctx.beginPath();
             ctx.arc(bx, by, wb.radius, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = "#facc15";
+            ctx.strokeStyle = theme === "winter" ? "#fde047" : "#facc15";
             ctx.lineWidth = 2.5;
             ctx.stroke();
+            if (theme === "winter") {
+                ctx.fillStyle = "#facc15";
+                ctx.fillRect(bx - 6, by - wb.radius - 5, 12, 6);
+            }
         }
 
         // 7. Collectible Bonus Stars
@@ -3937,6 +4427,12 @@
         if (wwCheckpointBtn && isEd) wwCheckpointBtn.hidden = true;
         if (wwBankPill && isEd) wwBankPill.hidden = true;
 
+        if (wwCupBar) {
+            var showCup = !isEd && wwState.playContext === "official" && (!wwLevelsOverlay || wwLevelsOverlay.hidden);
+            wwCupBar.hidden = !showCup;
+            if (showCup) wwRenderCupBar();
+        }
+
         if (wwCustomPlayingBar) {
             if (isCustom && wwState.customLevelMeta && !isEd) {
                 var m = wwState.customLevelMeta;
@@ -3961,7 +4457,7 @@
         } else if (wwState.playContext === "custom" && wwState.customLevelData) {
             wwState.course = wwBuildCustomCourse(wwState.customLevelData);
         } else {
-            wwState.course = wwBuildCourse();
+            wwState.course = wwBuildOfficialStage(wwState.officialStageIdx);
         }
         wwState.finishX = wwState.course.finishX || WW_FINISH_X;
         wwState.totalStars = wwState.course.stars.length;
@@ -5079,20 +5575,8 @@
     }
 
     function wwSwitchToOfficial() {
-        wwState.playContext = "official";
-        wwState.customLevelMeta = null;
-        wwState.customLevelData = null;
-        if (wwLevelsOverlay) wwLevelsOverlay.hidden = true;
-        if (wwPublishOverlay) wwPublishOverlay.hidden = true;
-        if (wwOverOverlay) wwOverOverlay.hidden = true;
         history.replaceState(null, "", "/games?game=wacky-wheels");
-        wwResetWorld();
-        wwState.mode = "idle";
-        if (wwStartBadge) wwStartBadge.textContent = "CANVAS 2D / PHYSICS";
-        if (wwStartTitle) wwStartTitle.textContent = "Wacky Wheels";
-        if (wwStartOverlay) wwStartOverlay.hidden = false;
-        wwSyncModeUi();
-        wwRender();
+        wwSelectOfficialStage(wwState.officialStageIdx || 0, false);
     }
 
     function wwLoop(now) {
@@ -5209,6 +5693,23 @@
             wwStartGame();
         });
     }
+    if (wwNextStageBtn) {
+        wwNextStageBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            if (wwState.officialStageIdx < WW_OFFICIAL_STAGES.length - 1) {
+                wwSelectOfficialStage(wwState.officialStageIdx + 1, true);
+            }
+        });
+    }
+    if (wwCupBar) {
+        wwCupBar.addEventListener("click", function (ev) {
+            var btn = ev.target.closest("[data-ww-stage]");
+            if (!btn) return;
+            var idx = parseInt(btn.getAttribute("data-ww-stage"), 10) || 0;
+            wwSelectOfficialStage(idx, wwState.mode === "playing");
+        });
+    }
+    wwRenderCupBar();
     if (wwRestartBtn) {
         wwRestartBtn.addEventListener("click", function (ev) {
             ev.stopPropagation();

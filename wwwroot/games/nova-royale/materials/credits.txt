@@ -1,0 +1,10 @@
+NOVA ROYALE — Environment materials
+
+Ground textures derived from the following CC0 Poly Haven texture scans:
+Aerial Grass Rock: https://polyhaven.com/a/aerial_grass_rock
+Forest Floor: https://polyhaven.com/a/forest_floor
+Rocky Terrain 02: https://polyhaven.com/a/rocky_terrain_02
+
+The cinematic key art, playlist illustrations, fictional weapon elevations, game character renderers, scene props, and synthesized weapon sounds were created for this application.
+
+Wild Frontier adds original cinematic squad and landscape artwork, three mutation-family relic renders, and a procedural vector sector atlas.
