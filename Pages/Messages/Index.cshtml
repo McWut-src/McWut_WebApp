@@ -1,4 +1,5 @@
 @page "/messages"
+@using FamilyVault.Files.Security
 @model McWutWebApp.Pages.Messages.IndexModel
 @{
     ViewData["Title"] = "Messages";
@@ -96,30 +97,65 @@
 
             <div id="message-sticker-pop" class="message-sticker-pop" role="dialog" aria-label="Stickers and emojis" hidden>
                 <div class="message-quick-emojis" id="message-quick-emojis" aria-label="Quick emojis"></div>
-                <div class="message-sticker-creator">
-                    <select id="sticker-create-theme" class="form-select form-select-sm sticker-theme-select" aria-label="Sticker style theme">
-                        <option value="street-skate">🛹 Street &amp; Skate</option>
-                        <option value="y2k-chrome">✨ Y2K Chrome</option>
-                        <option value="cyber-neon">⚡ Cyber Neon</option>
-                        <option value="comic-boom">💥 Comic Pop / Boom</option>
-                        <option value="graffiti-tag">🎨 Graffiti Tag</option>
-                        <option value="anime-chibi">🌟 Anime Chibi</option>
-                        <option value="retro-pixel">👾 Retro Arcade / 16-Bit</option>
-                        <option value="dojo-karate">🥋 Dojo &amp; Martial Arts</option>
-                        <option value="valdavid-outdoors">🌲 Val-David Outdoors</option>
-                        <option value="mtl-quebec">⚜️ Montreal &amp; Quebec Vibes</option>
-                        <option value="spooky-cute">👻 Spooky Cute</option>
-                        <option value="gamer-badge">🎮 Esports / Gamer Badge</option>
-                        <option value="vaporwave">🌅 Vaporwave Sunset</option>
-                        <option value="cozy-lofi">☕ Cozy Lo-Fi</option>
-                        <option value="holo-foil">🌈 Holographic Foil</option>
-                        <option value="3d-mascot">🧸 Chunky 3D Vinyl Toy</option>
-                    </select>
-                    <input type="text" id="sticker-create-prompt" class="form-control form-control-sm sticker-prompt-input" maxlength="50" placeholder="Create sticker (5 words max)…" autocomplete="off" aria-label="Sticker description (5 words max)" />
-                    <button type="button" id="sticker-create-btn" class="btn btn-sm btn-primary sticker-create-btn" title="Generate AI sticker">Create</button>
+
+                <div class="sticker-tabs" id="sticker-tabs" role="tablist" aria-label="Sticker categories">
+                    <button type="button" class="sticker-tab-btn" role="tab" data-sticker-tab="recent" aria-selected="false">🕒 Recent</button>
+                    <button type="button" class="sticker-tab-btn" role="tab" data-sticker-tab="saved" aria-selected="false">⭐ Saved <span class="sticker-tab-count" id="sticker-saved-count" hidden>0</span></button>
+                    <button type="button" class="sticker-tab-btn is-create" role="tab" data-sticker-tab="create" aria-selected="false">✨ Create</button>
+                    <button type="button" class="sticker-tab-btn" role="tab" data-sticker-tab="memes" aria-selected="false">🔥 Memes</button>
+                    <button type="button" class="sticker-tab-btn" role="tab" data-sticker-tab="quebec" aria-selected="false">⚜️ Quebec</button>
+                    <button type="button" class="sticker-tab-btn" role="tab" data-sticker-tab="street" aria-selected="false">⚡ Street</button>
+                    <button type="button" class="sticker-tab-btn" role="tab" data-sticker-tab="vibes" aria-selected="false">🌈 Vibes</button>
                 </div>
-                <p id="sticker-create-status" class="sticker-create-status small mb-0" hidden></p>
+
+                <div class="sticker-browse-bar" id="sticker-browse-bar">
+                    <label class="search-field sticker-search-field mb-0">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+                        <input id="sticker-search" type="search" placeholder="Search stickers…" autocomplete="off" aria-label="Search stickers" />
+                    </label>
+                    <div class="sticker-saved-controls" id="sticker-saved-controls" hidden>
+                        <span class="sticker-saved-meta small text-muted" id="sticker-saved-meta">0 / 40</span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary sticker-edit-btn" id="sticker-saved-edit" aria-pressed="false">Edit</button>
+                    </div>
+                </div>
+
                 <div class="message-sticker-grid" id="message-sticker-grid" aria-label="Stickers"></div>
+
+                <div class="sticker-create-panel" id="sticker-create-panel" hidden>
+                    <div class="sticker-theme-pills" id="sticker-theme-pills" role="radiogroup" aria-label="Sticker style theme">
+                        @for (var i = 0; i < StickerGeneratorRules.Themes.Count; i++)
+                        {
+                            var t = StickerGeneratorRules.Themes[i];
+                            <button type="button"
+                                    class="sticker-theme-pill@(i == 0 ? " is-active" : "")"
+                                    data-theme="@t.Id"
+                                    data-max-words="@StickerGeneratorRules.MaxWordsForTheme(t)"
+                                    data-max-chars="@StickerGeneratorRules.MaxCharsForTheme(t)"
+                                    style="--theme-accent:@t.Accent"
+                                    aria-pressed="@(i == 0 ? "true" : "false")">
+                                <span class="sticker-theme-icon" aria-hidden="true">@t.Icon</span>
+                                <span class="sticker-theme-label">@t.Label</span>
+                            </button>
+                        }
+                    </div>
+                    <div class="sticker-create-row">
+                        <input type="text" id="sticker-create-prompt" class="form-control form-control-sm sticker-prompt-input" maxlength="50" placeholder="1–5 words (e.g. cat eating poutine)…" autocomplete="off" aria-label="Sticker description (5 words max)" />
+                        <button type="button" id="sticker-create-btn" class="btn btn-sm btn-primary sticker-create-btn" title="Draw sticker preview">Create</button>
+                    </div>
+                    <p id="sticker-create-status" class="sticker-create-status small mb-0" hidden></p>
+                    <div class="sticker-preview-card" id="sticker-preview-card" hidden>
+                        <div class="sticker-preview-stage">
+                            <img id="sticker-preview-img" class="sticker-preview-img" alt="Sticker preview" />
+                        </div>
+                        <div class="sticker-preview-label small fw-semibold" id="sticker-preview-label"></div>
+                        <div class="sticker-preview-actions">
+                            <button type="button" class="btn btn-sm btn-primary" id="sticker-preview-send">Send</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="sticker-preview-send-save">⭐ Send &amp; Save</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="sticker-preview-retry">Retry</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="sticker-preview-discard">Discard</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div id="message-voice-bar" class="message-voice-bar" hidden>

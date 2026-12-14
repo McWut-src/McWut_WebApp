@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<IFileLifecycle, FileLifecycle>();
         services.AddSingleton<TypingPresenceService>();
         services.AddScoped<DirectMessageService>();
+        services.AddScoped<StickerLibraryService>();
         services.AddScoped<GameScoreService>();
         services.AddScoped<GameCustomLevelService>();
         services.AddScoped<ChristmasGiftService>();

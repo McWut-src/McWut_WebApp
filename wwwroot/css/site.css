@@ -2213,6 +2213,14 @@ html[data-theme="dark"] .message-quote {
   height: 15px;
 }
 
+.sticker-save-bubble-btn.is-saved {
+  color: #d97706;
+}
+
+html[data-theme="dark"] .sticker-save-bubble-btn.is-saved {
+  color: #f59e0b;
+}
+
 .message-typing {
   display: flex;
   align-items: center;
@@ -2373,7 +2381,7 @@ html[data-theme="dark"] .message-quote {
   border-radius: 14px;
   background: var(--card);
   box-shadow: 0 10px 30px rgba(11, 31, 58, 0.16);
-  max-width: 440px;
+  max-width: 460px;
   width: 100%;
 }
 
@@ -2405,28 +2413,172 @@ html[data-theme="dark"] .message-quote {
   transform: scale(1.12);
 }
 
-.message-sticker-creator {
+.sticker-tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
+  overflow-x: auto;
   padding-bottom: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   border-bottom: 1px solid var(--line);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 
-.sticker-theme-select {
-  flex: 1 1 140px;
-  min-width: 130px;
-  border-radius: 8px;
-  background-color: var(--surface);
+.sticker-tab-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--ink);
-  border-color: var(--line);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sticker-tab-btn:hover {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.sticker-tab-btn.is-active {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.sticker-tab-btn.is-create:not(.is-active) {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+}
+
+.sticker-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.12);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sticker-tab-btn.is-active .sticker-tab-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .sticker-tab-count {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.sticker-browse-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sticker-search-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sticker-search-field input {
+  font-size: 0.82rem;
+}
+
+.sticker-saved-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.sticker-saved-meta {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sticker-edit-btn {
+  padding: 3px 10px;
+  font-size: 0.76rem;
+  border-radius: 999px;
+}
+
+.sticker-create-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sticker-theme-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 420px) {
+  .sticker-theme-pills {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.sticker-theme-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: left;
+  min-width: 0;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.sticker-theme-pill:hover:not(:disabled) {
+  border-color: var(--theme-accent, var(--blue));
+}
+
+.sticker-theme-pill.is-active {
+  border-color: var(--theme-accent, var(--blue));
+  background: color-mix(in srgb, var(--theme-accent, var(--blue)) 14%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-accent, var(--blue)) 25%, transparent);
+}
+
+.sticker-theme-icon {
+  flex: 0 0 auto;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.sticker-theme-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticker-create-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 
 .sticker-prompt-input {
-  flex: 2 1 160px;
-  min-width: 140px;
+  flex: 1 1 auto;
+  min-width: 0;
   border-radius: 8px;
   background-color: var(--surface);
   color: var(--ink);
@@ -2441,6 +2593,70 @@ html[data-theme="dark"] .message-quote {
   padding: 0 12px;
   min-height: 31px;
   flex: 0 0 auto;
+}
+
+.sticker-preview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.sticker-preview-stage {
+  width: 132px;
+  height: 132px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #f1f5f9;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.1) 1px, transparent 1px);
+  background-size: 10px 10px;
+  border: 1px solid var(--line);
+}
+
+html[data-theme="dark"] .sticker-preview-stage {
+  background-color: #1e293b;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+}
+
+.sticker-preview-img {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
+}
+
+.sticker-preview-label {
+  color: var(--ink);
+  text-align: center;
+}
+
+.sticker-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.sticker-preview-actions .btn {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.sticker-empty {
+  grid-column: 1 / -1;
+  padding: 20px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.84rem;
 }
 
 .sticker-dots {
@@ -2468,7 +2684,7 @@ html[data-theme="dark"] .message-quote {
 }
 
 .sticker-create-status {
-  padding: 2px 4px 6px;
+  padding: 2px 4px;
   line-height: 1.25;
   display: flex;
   align-items: center;
@@ -2488,36 +2704,40 @@ html[data-theme="dark"] .message-quote {
   position: absolute;
   top: 2px;
   right: 2px;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  border: 0;
-  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid var(--card);
+  background: var(--danger, #dc2626);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: opacity 0.15s ease, background 0.15s ease;
+  transition: opacity 0.15s ease, transform 0.15s ease;
   padding: 0;
+  z-index: 2;
+  touch-action: manipulation;
 }
 
+.message-sticker-grid.is-editing .sticker-del-btn,
 .sticker-pick-cell:hover .sticker-del-btn,
 .sticker-del-btn:focus-visible {
   opacity: 1;
 }
 
 .sticker-del-btn:hover {
-  background: var(--danger);
+  transform: scale(1.1);
 }
 
 .message-sticker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
   gap: 8px;
-  max-height: 280px;
+  max-height: 260px;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-gutter: stable;
@@ -2527,7 +2747,7 @@ html[data-theme="dark"] .message-quote {
 
 @media (min-width: 768px) {
   .message-sticker-grid {
-    max-height: 320px;
+    max-height: 300px;
   }
 }
 
@@ -2752,7 +2972,13 @@ html[data-theme="dark"] .message-quote {
 .message-compose-row[hidden],
 .message-sticker-pop[hidden],
 .message-react-menu[hidden],
-.msg-top-btn[hidden] {
+.msg-top-btn[hidden],
+.sticker-browse-bar[hidden],
+.sticker-saved-controls[hidden],
+.sticker-create-panel[hidden],
+.sticker-preview-card[hidden],
+.message-sticker-grid[hidden],
+.sticker-tab-count[hidden] {
   display: none !important;
 }
 

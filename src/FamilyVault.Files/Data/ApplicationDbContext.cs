@@ -34,6 +34,7 @@ public class ApplicationDbContext : IdentityDbContext<IdentityUser>
     public DbSet<GameCustomLevelEntity> GameCustomLevels => Set<GameCustomLevelEntity>();
     public DbSet<ChristmasGiftItemEntity> ChristmasGiftItems => Set<ChristmasGiftItemEntity>();
     public DbSet<GiftMemberProfileEntity> GiftMemberProfiles => Set<GiftMemberProfileEntity>();
+    public DbSet<UserSavedStickerEntity> UserSavedStickers => Set<UserSavedStickerEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -46,6 +47,7 @@ public class ApplicationDbContext : IdentityDbContext<IdentityUser>
             b.Property(x => x.DisplayName).HasMaxLength(256).IsRequired();
             b.Property(x => x.Email).HasMaxLength(256);
             b.Property(x => x.AccentColor).HasMaxLength(7);
+            b.Property(x => x.HasSeededSavedStickers).HasDefaultValue(false);
         });
 
         modelBuilder.Entity<StoredFileEntity>(b =>
@@ -331,6 +333,19 @@ public class ApplicationDbContext : IdentityDbContext<IdentityUser>
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserSavedStickerEntity>(b =>
+        {
+            b.ToTable("UserSavedStickers");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.StickerSlug).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => new { x.UserId, x.StickerSlug }).IsUnique();
+            b.HasIndex(x => x.CustomFileId);
+            b.HasOne<FamilyMemberEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

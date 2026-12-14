@@ -13,22 +13,49 @@ namespace McWutWebApp.Controllers;
 [Route("api/messages")]
 public sealed class MessagesController(DirectMessageService messages, StickerGeneratorService stickers) : ControllerBase
 {
-    [HttpGet("stickers")]
-    public async Task<ActionResult<IReadOnlyList<CustomStickerView>>> ListStickers(CancellationToken cancellationToken) =>
-        Ok(await stickers.ListAsync(
-            User.RequireVaultUserId(),
-            User.IsInRole(IdentitySeed.AdminRole),
-            cancellationToken));
+    [HttpGet("stickers/themes")]
+    public ActionResult<IReadOnlyList<StickerThemeView>> ListStickerThemes() =>
+        Ok(stickers.GetThemes());
 
-    [HttpPost("stickers")]
-    public async Task<ActionResult<CustomStickerView>> CreateSticker(
+    [HttpGet("stickers")]
+    public async Task<ActionResult<StickerTrayResponse>> ListStickers(CancellationToken cancellationToken) =>
+        Ok(await stickers.ListTrayAsync(User.RequireVaultUserId(), cancellationToken));
+
+    [HttpPost("stickers/preview")]
+    public async Task<ActionResult<StickerPreviewView>> PreviewSticker(
         [FromBody] StickerGenerateBody body,
         CancellationToken cancellationToken) =>
-        Ok(await stickers.GenerateAsync(
+        Ok(await stickers.GeneratePreviewAsync(
             User.RequireVaultUserId(),
             body.Theme,
             body.Prompt,
             cancellationToken));
+
+    [HttpPost("stickers")]
+    public async Task<ActionResult<CommitStickerResult>> CreateSticker(
+        [FromBody] StickerCommitBody body,
+        CancellationToken cancellationToken) =>
+        Ok(await stickers.CommitDraftAsync(
+            User.RequireVaultUserId(),
+            body.DraftId,
+            body.SaveToTray,
+            cancellationToken));
+
+    [HttpPost("stickers/saved")]
+    public async Task<ActionResult<SavedStickerView>> SaveSticker(
+        [FromBody] StickerSaveBody body,
+        CancellationToken cancellationToken) =>
+        Ok(await stickers.SaveAsync(
+            User.RequireVaultUserId(),
+            body.Slug,
+            cancellationToken));
+
+    [HttpDelete("stickers/saved/{slug}")]
+    public async Task<IActionResult> UnsaveSticker(string slug, CancellationToken cancellationToken)
+    {
+        await stickers.UnsaveAsync(User.RequireVaultUserId(), slug, cancellationToken);
+        return NoContent();
+    }
 
     [HttpGet("stickers/{id:guid}.svg")]
     [IgnoreAntiforgeryToken]
@@ -43,10 +70,9 @@ public sealed class MessagesController(DirectMessageService messages, StickerGen
     [HttpDelete("stickers/{id:guid}")]
     public async Task<IActionResult> DeleteSticker(Guid id, CancellationToken cancellationToken)
     {
-        await stickers.DeleteAsync(
+        await stickers.UnsaveAsync(
             User.RequireVaultUserId(),
-            User.IsInRole(IdentitySeed.AdminRole),
-            id,
+            "custom-" + id.ToString("N"),
             cancellationToken);
         return NoContent();
     }
@@ -150,4 +176,15 @@ public sealed class StickerGenerateBody
 {
     public string? Theme { get; set; }
     public string? Prompt { get; set; }
+}
+
+public sealed class StickerCommitBody
+{
+    public string? DraftId { get; set; }
+    public bool SaveToTray { get; set; }
+}
+
+public sealed class StickerSaveBody
+{
+    public string? Slug { get; set; }
 }

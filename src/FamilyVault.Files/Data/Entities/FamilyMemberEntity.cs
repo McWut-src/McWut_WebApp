@@ -8,4 +8,5 @@ public sealed class FamilyMemberEntity
     public string? AccentColor { get; set; }
     public DateTimeOffset FirstSeenAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
+    public bool HasSeededSavedStickers { get; set; }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -5,16 +6,28 @@ using System.Xml.Linq;
 
 namespace FamilyVault.Files.Security;
 
-public sealed record StickerThemePreset(string Id, string Label, string StyleDirection);
+public sealed record StickerThemePreset(
+    string Id,
+    string Label,
+    string StyleDirection,
+    string Icon = "✨",
+    string Accent = "#2563eb");
 
 public static partial class StickerGeneratorRules
 {
     public const int MaxWords = 5;
     public const int MaxPromptChars = 50;
+    public const int MaxGraffitiWordChars = 14;
     public const int MaxSvgBytes = 32768;
     public const int MaxSmallSvgBytes = 12288;
     public const int MaxSmallSvgElements = 45;
     public const int MaxStatusTagChars = 30;
+
+    public static int MaxWordsForTheme(StickerThemePreset theme) =>
+        string.Equals(theme.Id, "street-graffiti", StringComparison.OrdinalIgnoreCase) ? 1 : MaxWords;
+
+    public static int MaxCharsForTheme(StickerThemePreset theme) =>
+        string.Equals(theme.Id, "street-graffiti", StringComparison.OrdinalIgnoreCase) ? MaxGraffitiWordChars : MaxPromptChars;
 
     public static readonly IReadOnlyList<StickerThemePreset> ProfileThemes =
     [
@@ -30,25 +43,42 @@ public static partial class StickerGeneratorRules
 
     public static readonly IReadOnlyList<StickerThemePreset> Themes =
     [
-        new("voxel-craft", "Voxel & 16-Bit Craft", "Blocky Minecraft-inspired voxel and 16-bit pixel geometry, diamond cyan (#22d3ee), creeper emerald (#22c55e), obsidian dark outlines (#111827), crisp stepped edges."),
-        new("hoops-court", "Basketball & Hoops", "Pro street-basketball crest aesthetic, hardwood orange (#f97316), stadium gold (#facc15), asphalt ink (#111827), dynamic athletic motion lines."),
-        new("dojo-karate", "Dojo & Martial Arts", "Dynamic martial arts dojo emblem style, high-energy action speed lines, bold crimson (#dc2626) and gold accents, black-belt badge framing."),
-        new("cyber-neon", "Cyber Gamer / RGB", "Electric RGB gaming neon badge style, dark slate backing (#0f172a) with glowing cyan (#22d3ee), purple (#a855f7), and lime (#a3e635) vector strokes."),
-        new("meme-pop", "Meme & YouTube Pop", "Bold viral meme and YouTube creator badge style, thick comic ink outlines (#111827), punchy primary colors, expressive cartoon energy."),
-        new("street-skate", "Street & Skate", "Bold street-art skateboard deck graphic style, thick dark ink outlines (#111827), dynamic tilted angles, vibrant urban pop colors, die-cut white vinyl border."),
-        new("y2k-chrome", "Y2K Chrome", "Futuristic Y2K metallic chrome style, liquid silver and iridescent cyan/pink linearGradients, glossy white specular highlights, 4-point star sparkles."),
-        new("comic-boom", "Comic Pop / Boom", "Classic action comic book pop-art style, jagged starburst backing, punchy primary colors (yellow, red, royal blue), expressive cartoon motion lines."),
-        new("graffiti-tag", "Graffiti Tag", "Urban aerosol spray-paint bubble style, vibrant gradient fills, playful paint drips and splatters, chunky white die-cut sticker outline."),
-        new("anime-chibi", "Anime Chibi", "Expressive chibi mascot style, oversized sparkling eyes with glossy catchlights, cute rounded proportions, dynamic emotion lines."),
-        new("retro-pixel", "Retro Arcade / 16-Bit", "Crisp 16-bit retro video game arcade aesthetic built from clean geometric vector blocks and high-contrast vibrant palette."),
-        new("valdavid-outdoors", "Val-David Outdoors", "Laurentian mountain adventure patch style, pine forest greens, granite crag grays, warm sunset amber, outdoor climbing/nature badge."),
-        new("mtl-quebec", "Montreal & Quebec Vibes", "Iconic Quebec and Montreal local pop-art sticker style, royal blue, construction-cone orange, and warm maple gold, bold graphic shapes."),
-        new("spooky-cute", "Spooky Cute", "Playful pastel-goth kawaii style, friendly spooky motifs, lavender (#c084fc), mint (#6ee7b7), and deep midnight ink (#1e1b4b)."),
-        new("gamer-badge", "Esports / Gamer Crest", "Pro gaming crest shield style, glowing trophy gold and electric violet gradients, angular esports vector geometry."),
-        new("vaporwave", "Vaporwave Sunset", "80s synthwave sunset style, magenta-to-orange horizon stripes, neon teal grid accents, retro futuristic vibe."),
-        new("cozy-lofi", "Cozy Lo-Fi", "Warm pastel illustration style, soft rounded shapes, cozy study-beats palette (peach,rose, warm cream, soft indigo), gentle sparkles."),
-        new("holo-foil", "Holographic Foil", "Iridescent rainbow prism foil style, multi-stop pastel rainbow gradients, shimmering metallic sticker sheen and star reflections."),
-        new("3d-mascot", "Chunky 3D Vinyl Toy", "Designer vinyl toy mascot aesthetic, smooth multi-stop gradients, soft 3D shading, bold silhouette, glossy highlights.")
+        new(
+            "comic-pop",
+            "Comic Pop",
+            "Bold cartoon and viral meme die-cut vinyl sticker. Chunky white outer backing border (stroke=\"#ffffff\" stroke-width=\"6\"), crisp thick black ink outlines (stroke=\"#111827\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"), punchy primary colors (#facc15, #ef4444, #2563eb), exaggerated expressive face or dynamic comic starburst and motion lines. Optional bold 1-2 word comic caption pill if helpful.",
+            "💥",
+            "#ef4444"),
+        new(
+            "cyber-neon",
+            "Cyber Neon",
+            "Electric arcade and synthwave neon sticker on a dark obsidian badge silhouette (#0f172a with a crisp glowing cyan or magenta rim stroke). Vivid neon accents (#22d3ee, #f43f5e, #a855f7, #a3e635), sleek geometric highlights, and subtle glow built ONLY with <feGaussianBlur> + <feMerge> or layered semi-transparent strokes. Do NOT use a white border.",
+            "⚡",
+            "#06b6d4"),
+        new(
+            "pixel-16bit",
+            "Pixel 16-Bit",
+            "Crisp retro 16-bit SNES arcade and blocky voxel pixel-art sticker built strictly from clean grid-aligned <rect> blocks on an integer pixel grid (multiples of 6 units on 0..120). Zero curved paths or soft gradients; stepped blocky silhouette with dark #111827 pixel border, vibrant retro colors (#22c55e, #38bdf8, #facc15, #f97316, #ec4899), and crisp white highlight pixels.",
+            "👾",
+            "#10b981"),
+        new(
+            "kawaii-chibi",
+            "Kawaii Chibi",
+            "Adorable cozy pastel chibi mascot illustration. Soft chubby rounded shapes, oversized glossy dark eyes with bright white sparkle catchlights, rosy pink blush cheeks (#fda4af), warm pastel palette (#fed7aa, #fbcfe8, #fef3c7, #a7f3d0, #ddd6fe), gentle warm dark-plum outlines (stroke=\"#3b1f2b\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"), soft white die-cut rim, and tiny sparkles or hearts.",
+            "🌸",
+            "#ec4899"),
+        new(
+            "street-graffiti",
+            "Graffiti Tag",
+            "Pure street-graffiti typography sticker — do NOT draw characters or objects; render ONLY the single word itself as huge, bold, stylized graffiti bubble/wildstyle lettering filling the 120x120 canvas (x=10..110). Tilt the word dynamically (around -7 to -10 degrees), stagger or slightly overlap bold chunky letters (font-family=\"Impact, 'Arial Black', sans-serif\" font-weight=\"900\"), and layer from back to front: (1) vivid spray-paint splatter burst & dots backdrop, (2) chunky white vinyl die-cut outer sticker keyline, (3) heavy 3D offset jet-black extruded block shadow (#09090b shifted down-right), (4) thick jet-black outer letter outline drawn behind the fill (using paint-order=\"stroke\" or stacked stroke-then-fill layers so letters stay 100% legible), (5) vibrant multi-stop spray-art linearGradient fill (#ec4899 hot pink, #f97316 orange, #facc15 yellow, or #22d3ee cyan to #a3e635 lime), (6) glossy white highlight streaks, bold hanging paint drips off the bottom letters, and a small tilted graffiti crown or arrow flourish. Scale font-size so the entire word fits cleanly inside x=12..108 without clipping.",
+            "🎨",
+            "#f97316"),
+        new(
+            "vinyl-3d",
+            "3D Vinyl Toy",
+            "Glossy collectible designer vinyl figure aesthetic. Plump sculptural 3D-shaded silhouette built with smooth multi-stop <radialGradient> and <linearGradient> fills, soft rim lighting, crisp curved white specular highlight crescents (opacity=\"0.65\"), gentle colored edges instead of heavy black outlines, and a clean <feDropShadow> for depth.",
+            "🧸",
+            "#8b5cf6")
     ];
 
     private static readonly HashSet<string> BlockedTerms = new(StringComparer.OrdinalIgnoreCase)
@@ -62,9 +92,14 @@ public static partial class StickerGeneratorRules
     private static readonly HashSet<string> AllowedElements = new(StringComparer.OrdinalIgnoreCase)
     {
         "svg", "g", "path", "circle", "ellipse", "rect", "line", "polyline", "polygon",
-        "text", "tspan", "defs", "linearGradient", "radialGradient", "stop",
-        "filter", "feDropShadow", "feGaussianBlur", "feOffset", "feBlend", "feMerge", "feMergeNode", "feFlood", "feComposite",
+        "text", "tspan", "defs", "linearGradient", "radialGradient", "stop", "pattern",
+        "filter", "feDropShadow", "feGaussianBlur", "feOffset", "feBlend", "feMerge", "feMergeNode", "feFlood", "feComposite", "feColorMatrix",
         "clipPath", "mask"
+    };
+
+    private static readonly HashSet<string> FilterPrimitiveElements = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "feDropShadow", "feGaussianBlur", "feOffset", "feBlend", "feMerge", "feFlood", "feComposite", "feColorMatrix"
     };
 
     private static readonly HashSet<string> ShapeElements = new(StringComparer.OrdinalIgnoreCase)
@@ -79,8 +114,16 @@ public static partial class StickerGeneratorRules
         "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "stroke-opacity",
         "opacity", "filter", "clip-path", "mask",
         "offset", "stop-color", "stop-opacity", "gradientUnits", "gradientTransform", "spreadMethod", "fx", "fy",
-        "dx", "dy", "stdDeviation", "flood-color", "flood-opacity", "in", "in2", "result", "mode", "operator", "k1", "k2", "k3", "k4",
-        "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "letter-spacing"
+        "patternUnits", "patternContentUnits", "patternTransform",
+        "dx", "dy", "stdDeviation", "flood-color", "flood-opacity", "in", "in2", "result", "mode", "operator", "k1", "k2", "k3", "k4", "type", "values",
+        "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "letter-spacing", "paint-order"
+    };
+
+    private static readonly HashSet<string> SafeStyleProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+        "stroke-dasharray", "stroke-dashoffset", "stroke-opacity", "opacity", "stop-color", "stop-opacity",
+        "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "letter-spacing", "paint-order"
     };
 
     [GeneratedRegex(@"[^\p{L}\p{N}]+", RegexOptions.CultureInvariant)]
@@ -88,6 +131,51 @@ public static partial class StickerGeneratorRules
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex SpaceCollapseRegex();
+
+    [GeneratedRegex(@"&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)", RegexOptions.CultureInvariant)]
+    private static partial Regex UnescapedAmpRegex();
+
+    [GeneratedRegex(@"url\(\s*['""]?#([^)'""\s]+)['""]?\s*\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UrlFragmentRegex();
+
+    public static StickerThemePreset NormalizeChatTheme(string? themeId)
+    {
+        var clean = (themeId ?? "").Trim();
+        foreach (var theme in Themes)
+        {
+            if (string.Equals(theme.Id, clean, StringComparison.OrdinalIgnoreCase))
+            {
+                return theme;
+            }
+        }
+
+        var mappedId = clean.ToLowerInvariant() switch
+        {
+            "meme-pop" or "comic-boom" or "hoops-court" or "dojo-karate" => "comic-pop",
+            "gamer-badge" or "vaporwave" or "y2k-chrome" or "holo-foil" => "cyber-neon",
+            "voxel-craft" or "retro-pixel" => "pixel-16bit",
+            "anime-chibi" or "cozy-lofi" or "spooky-cute" or "valdavid-outdoors" => "kawaii-chibi",
+            "street-skate" or "graffiti-tag" or "mtl-quebec" => "street-graffiti",
+            "3d-mascot" => "vinyl-3d",
+            _ => Themes[0].Id
+        };
+
+        return Themes.First(t => t.Id == mappedId);
+    }
+
+    public static StickerThemePreset NormalizeProfileTheme(string? themeId)
+    {
+        var clean = (themeId ?? "").Trim();
+        foreach (var theme in ProfileThemes)
+        {
+            if (string.Equals(theme.Id, clean, StringComparison.OrdinalIgnoreCase))
+            {
+                return theme;
+            }
+        }
+
+        return ProfileThemes[0];
+    }
 
     public static StickerThemePreset NormalizeTheme(string? themeId)
     {
@@ -100,22 +188,20 @@ public static partial class StickerGeneratorRules
             }
         }
 
-        foreach (var theme in Themes)
-        {
-            if (string.Equals(theme.Id, clean, StringComparison.OrdinalIgnoreCase))
-            {
-                return theme;
-            }
-        }
-
-        return Themes[0];
+        return NormalizeChatTheme(clean);
     }
 
-    public static string NormalizePrompt(string? prompt)
+    public static string NormalizePrompt(string? prompt, StickerThemePreset? theme = null)
     {
+        var maxWords = theme is null ? MaxWords : MaxWordsForTheme(theme);
+        var maxChars = theme is null ? MaxPromptChars : MaxCharsForTheme(theme);
+        var isSingleWord = maxWords == 1;
+
         if (string.IsNullOrWhiteSpace(prompt))
         {
-            throw new DirectMessageValidationException("Write 1 to 5 words for your sticker.");
+            throw new DirectMessageValidationException(isSingleWord
+                ? "Write 1 word for your Graffiti Tag (e.g. BOOM, BRUH, GOAT)."
+                : "Write 1 to 5 words for your sticker.");
         }
 
         var sb = new StringBuilder(prompt.Length);
@@ -130,18 +216,24 @@ public static partial class StickerGeneratorRules
         var collapsed = SpaceCollapseRegex().Replace(sb.ToString(), " ").Trim();
         if (collapsed.Length == 0)
         {
-            throw new DirectMessageValidationException("Write 1 to 5 words for your sticker.");
-        }
-
-        if (collapsed.Length > MaxPromptChars)
-        {
-            throw new DirectMessageValidationException($"Keep your sticker prompt to {MaxPromptChars} characters.");
+            throw new DirectMessageValidationException(isSingleWord
+                ? "Write 1 word for your Graffiti Tag (e.g. BOOM, BRUH, GOAT)."
+                : "Write 1 to 5 words for your sticker.");
         }
 
         var words = collapsed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length is 0 or > MaxWords)
+        if (words.Length == 0 || words.Length > maxWords)
         {
-            throw new DirectMessageValidationException($"Keep your sticker prompt to {MaxWords} words max.");
+            throw new DirectMessageValidationException(isSingleWord
+                ? "Graffiti Tag takes 1 word max (e.g. BOOM, BRUH, GOAT)."
+                : $"Keep your sticker prompt to {maxWords} words max.");
+        }
+
+        if (collapsed.Length > maxChars)
+        {
+            throw new DirectMessageValidationException(isSingleWord
+                ? $"Keep your Graffiti Tag word to {maxChars} characters max."
+                : $"Keep your sticker prompt to {maxChars} characters.");
         }
 
         var tokens = WordSplitRegex().Split(collapsed);
@@ -190,23 +282,33 @@ public static partial class StickerGeneratorRules
         return collapsed;
     }
 
-    public static IReadOnlyList<OpenRouterTurn> BuildMessages(StickerThemePreset theme, string cleanPrompt)
+    public static IReadOnlyList<OpenRouterTurn> BuildMessages(
+        StickerThemePreset theme,
+        string cleanPrompt,
+        bool isRetry = false)
     {
         var system = """
-            You are an expert vector illustrator designing die-cut vinyl SVG stickers for a family chat app.
+            You are an expert vector illustrator designing expressive SVG stickers for a family chat app.
             Output ONLY raw valid SVG code starting with <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"> and ending with </svg>.
-            Do NOT wrap the output in markdown explanations, and do NOT write any chain-of-thought comments. Begin immediately with <svg> and end with </svg>.
-            Design rules:
+            Do NOT wrap the output in markdown fences or explanations, and do NOT write commentary. Begin immediately with <svg and end with </svg>.
+            Design & Technical Rules:
             1. Canvas: viewBox="0 0 120 120". Keep all artwork within coordinates 8..112 so nothing clips.
-            2. Concise SVG: Keep the SVG clean and efficient (under 40-60 elements) so it completes without truncation.
-            3. Die-cut sticker style: Include a <defs> block with a drop shadow (<filter id="ds"><feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.32"/></filter>) and vibrant <linearGradient> or <radialGradient> definitions.
-            3. Wrap the main artwork in <g filter="url(#ds)"> with a bold white die-cut backing outline (stroke="#ffffff" stroke-width="6") and crisp dark outlines (stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round").
-            4. Layer from back to front: sticker backing shape -> main subject silhouette -> expressive details (eyes, mouth, props, highlights, sparkles) -> optional bold punchy caption badge if relevant.
-            5. Child-safe guardrail: The illustration must be 100% wholesome, playful, and kid-safe. If the subject is inappropriate, violent, or unsafe, draw a cute confused robot with a question mark instead.
-            6. Never use <script>, <image>, <foreignObject>, <style>, or external URLs. Use only standard SVG geometric paths and shapes.
+            2. Concise & Complete: Keep the SVG clean and efficient (under 65 elements) so it completes cleanly without truncation.
+            3. Theme Fidelity: Follow the requested Theme Style direction strictly for borders, silhouette backing, outlines, shading, and color palette.
+            4. Attributes Only: Always use direct SVG presentation attributes (fill, stroke, stroke-width, opacity, stop-color). NEVER use inline style="..." attributes or <style> tags.
+            5. Safe SVG Subset: Only use standard shapes (<path>, <circle>, <ellipse>, <rect>, <line>, <polyline>, <polygon>, <text>) plus <defs> with <linearGradient>, <radialGradient>, or simple <filter> (<feDropShadow> or <feGaussianBlur> + <feMerge>). NEVER use <pattern>, <use>, <image>, <script>, <foreignObject>, <feTurbulence>, <feSpecularLighting>, or external URLs.
+            6. XML Safety: Escape ampersands as &amp; inside any <text>.
+            7. Child-Safe Guardrail: Keep artwork 100% wholesome, playful, and kid-safe. If the subject is inappropriate, violent, or unsafe, draw a cute confused robot with a question mark instead.
             """;
 
-        var user = $"Theme style: {theme.Label} ({theme.StyleDirection})\nSticker subject (5 words max): {cleanPrompt}\nDraw a rich, expressive, instantly recognizable die-cut SVG sticker for this subject now.";
+        var retryHint = isRetry
+            ? "\nImportant retry constraint: Keep geometry clean and simple (15-35 shapes), ensure valid closed XML tags, and stick to solid fills and simple linearGradient/radialGradient."
+            : "";
+
+        var isGraffitiWord = string.Equals(theme.Id, "street-graffiti", StringComparison.OrdinalIgnoreCase);
+        var user = isGraffitiWord
+            ? $"Theme style: {theme.Label} ({theme.StyleDirection})\nGraffiti word to letter (render this exact word in uppercase): {cleanPrompt.ToUpperInvariant()}\nDraw ONLY this single word as an expressive, high-impact, 100% legible street-graffiti lettering sticker filling the 120x120 canvas with zero clipped letters.{retryHint}"
+            : $"Theme style: {theme.Label} ({theme.StyleDirection})\nSticker subject (5 words max): {cleanPrompt}\nDraw a rich, expressive, instantly recognizable SVG sticker matching this exact theme now.{retryHint}";
 
         return
         [
@@ -288,7 +390,8 @@ public static partial class StickerGeneratorRules
         string? rawOutput,
         string viewBox = "0 0 120 120",
         int maxBytes = MaxSvgBytes,
-        int maxElements = 0)
+        int maxElements = 0,
+        bool preserveValidViewBox = true)
     {
         if (string.IsNullOrWhiteSpace(rawOutput))
         {
@@ -302,7 +405,7 @@ public static partial class StickerGeneratorRules
             throw new DirectMessageValidationException("The AI did not return valid SVG artwork. Try again.");
         }
 
-        var xmlSlice = rawOutput[start..(end + "</svg>".Length)];
+        var xmlSlice = UnescapedAmpRegex().Replace(rawOutput[start..(end + "</svg>".Length)], "&amp;");
         if (Encoding.UTF8.GetByteCount(xmlSlice) > maxBytes)
         {
             throw new DirectMessageValidationException("The generated SVG was too large. Try a simpler idea.");
@@ -331,8 +434,13 @@ public static partial class StickerGeneratorRules
             throw new DirectMessageValidationException("The AI did not return an SVG root element.");
         }
 
+        var originalViewBox = root.Attributes()
+            .FirstOrDefault(a => string.Equals(a.Name.LocalName, "viewBox", StringComparison.OrdinalIgnoreCase))
+            ?.Value;
+
         XNamespace svgNs = "http://www.w3.org/2000/svg";
         SanitizeElementRecursive(root, svgNs);
+        PruneEmptyDefsAndDanglingUrls(root);
 
         if (maxElements > 0)
         {
@@ -348,7 +456,12 @@ public static partial class StickerGeneratorRules
             }
         }
 
-        root.SetAttributeValue("viewBox", viewBox);
+        var resolvedViewBox = preserveValidViewBox && TryNormalizeSquareViewBox(originalViewBox, out var parsedViewBox)
+            ? parsedViewBox
+            : viewBox;
+        root.SetAttributeValue("viewBox", resolvedViewBox);
+        root.Attribute("width")?.Remove();
+        root.Attribute("height")?.Remove();
 
         var hasVisibleShape = root.Descendants()
             .Any(el => ShapeElements.Contains(el.Name.LocalName));
@@ -364,6 +477,127 @@ public static partial class StickerGeneratorRules
         }
 
         return output;
+    }
+
+    private static bool TryNormalizeSquareViewBox(string? rawViewBox, out string normalized)
+    {
+        normalized = "";
+        if (string.IsNullOrWhiteSpace(rawViewBox))
+        {
+            return false;
+        }
+
+        var parts = rawViewBox.Split([' ', ',', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 4)
+        {
+            return false;
+        }
+
+        Span<double> nums = stackalloc double[4];
+        for (var i = 0; i < 4; i++)
+        {
+            if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out nums[i])
+                || !double.IsFinite(nums[i]))
+            {
+                return false;
+            }
+        }
+
+        var w = nums[2];
+        var h = nums[3];
+        if (w < 24 || w > 2048 || h < 24 || h > 2048)
+        {
+            return false;
+        }
+
+        if (Math.Max(w / h, h / w) > 1.5)
+        {
+            return false;
+        }
+
+        normalized = string.Create(CultureInfo.InvariantCulture, $"{nums[0]} {nums[1]} {w} {h}");
+        return true;
+    }
+
+    private static void PruneEmptyDefsAndDanglingUrls(XElement root)
+    {
+        var filters = root.Descendants()
+            .Where(el => string.Equals(el.Name.LocalName, "filter", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        foreach (var filter in filters)
+        {
+            if (!filter.Descendants().Any(d => FilterPrimitiveElements.Contains(d.Name.LocalName)))
+            {
+                filter.Remove();
+            }
+        }
+
+        var gradients = root.Descendants()
+            .Where(el => string.Equals(el.Name.LocalName, "linearGradient", StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(el.Name.LocalName, "radialGradient", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        foreach (var grad in gradients)
+        {
+            if (!grad.Elements().Any(c => string.Equals(c.Name.LocalName, "stop", StringComparison.OrdinalIgnoreCase)))
+            {
+                grad.Remove();
+            }
+        }
+
+        var containers = root.Descendants()
+            .Where(el => string.Equals(el.Name.LocalName, "clipPath", StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(el.Name.LocalName, "mask", StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(el.Name.LocalName, "pattern", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        foreach (var container in containers)
+        {
+            if (!container.Descendants().Any(d => ShapeElements.Contains(d.Name.LocalName)))
+            {
+                container.Remove();
+            }
+        }
+
+        var validIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var el in root.DescendantsAndSelf())
+        {
+            var idAttr = el.Attribute("id")?.Value;
+            if (!string.IsNullOrWhiteSpace(idAttr))
+            {
+                validIds.Add(idAttr.Trim());
+            }
+        }
+
+        string[] refAttrNames = ["filter", "clip-path", "mask", "fill", "stroke"];
+        foreach (var el in root.DescendantsAndSelf())
+        {
+            foreach (var attrName in refAttrNames)
+            {
+                var attr = el.Attribute(attrName);
+                if (attr is null)
+                {
+                    continue;
+                }
+
+                var match = UrlFragmentRegex().Match(attr.Value);
+                if (!match.Success)
+                {
+                    continue;
+                }
+
+                var targetId = match.Groups[1].Value;
+                if (!validIds.Contains(targetId))
+                {
+                    if (string.Equals(attrName, "fill", StringComparison.Ordinal))
+                    {
+                        attr.Value = "#64748b";
+                    }
+                    else
+                    {
+                        attr.Remove();
+                    }
+                }
+            }
+        }
     }
 
     private static void SanitizeElementRecursive(XElement element, XNamespace svgNs)
@@ -383,6 +617,14 @@ public static partial class StickerGeneratorRules
         }
 
         var attrs = element.Attributes().ToList();
+        var styleAttr = attrs.FirstOrDefault(a => !a.IsNamespaceDeclaration && string.Equals(a.Name.LocalName, "style", StringComparison.OrdinalIgnoreCase));
+        if (styleAttr is not null)
+        {
+            PromoteSafeInlineStyles(element, styleAttr.Value);
+            styleAttr.Remove();
+            attrs = element.Attributes().ToList();
+        }
+
         foreach (var attr in attrs)
         {
             if (attr.IsNamespaceDeclaration)
@@ -409,6 +651,35 @@ public static partial class StickerGeneratorRules
             {
                 attr.Remove();
                 element.SetAttributeValue(name, val);
+            }
+        }
+    }
+
+    private static void PromoteSafeInlineStyles(XElement element, string? styleValue)
+    {
+        if (string.IsNullOrWhiteSpace(styleValue))
+        {
+            return;
+        }
+
+        foreach (var decl in styleValue.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var colon = decl.IndexOf(':');
+            if (colon <= 0)
+            {
+                continue;
+            }
+
+            var prop = decl[..colon].Trim().ToLowerInvariant();
+            var val = decl[(colon + 1)..].Trim();
+            if (val.Length == 0 || !SafeStyleProperties.Contains(prop) || ContainsUnsafeReference(val))
+            {
+                continue;
+            }
+
+            if (element.Attribute(prop) is null)
+            {
+                element.SetAttributeValue(prop, val);
             }
         }
     }

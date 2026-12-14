@@ -20,7 +20,7 @@ public sealed partial class PersonalizationService
             throw new DirectMessageValidationException("Choose badge, motif, or tile.");
         }
 
-        var theme = StickerGeneratorRules.NormalizeTheme(themeId);
+        var theme = StickerGeneratorRules.NormalizeProfileTheme(themeId);
         var cleanPrompt = StickerGeneratorRules.NormalizePrompt(prompt);
         var (apiKey, provider) = await adminKeyService.RequireKeyAsync(cancellationToken);
 
@@ -41,7 +41,8 @@ public sealed partial class PersonalizationService
                     raw,
                     viewBox,
                     StickerGeneratorRules.MaxSmallSvgBytes,
-                    StickerGeneratorRules.MaxSmallSvgElements);
+                    StickerGeneratorRules.MaxSmallSvgElements,
+                    preserveValidViewBox: false);
             }
             catch (GoogleGeminiRejectedException ex)
             {
@@ -71,7 +72,8 @@ public sealed partial class PersonalizationService
                         sb.ToString(),
                         viewBox,
                         StickerGeneratorRules.MaxSmallSvgBytes,
-                        StickerGeneratorRules.MaxSmallSvgElements);
+                        StickerGeneratorRules.MaxSmallSvgElements,
+                        preserveValidViewBox: false);
                     break;
                 }
                 catch (Exception ex) when (ex is OpenRouterRejectedException or DirectMessageValidationException)

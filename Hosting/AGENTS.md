@@ -26,7 +26,7 @@ The web application host layer: ASP.NET Core middleware, database startup & cold
 
 ## AI & Family Guardrails
 - **Kids restriction (`DisallowKidsAttribute`):** Disallows AI chat and AI personalizations for kid accounts, while preserving permitted messaging features and sticker generation.
-- **Clients (`OpenRouterClient`, `GoogleGeminiClient`, `StickerGeneratorService`):** AI requests stream responses to keep browser responsive.
+- **Clients (`OpenRouterClient`, `GoogleGeminiClient`, `StickerGeneratorService`):** AI chat streams responses to keep browser responsive. `StickerGeneratorService` uses `StickerGeneratorRules.NormalizeChatTheme` (6 chat themes) with 1 silent retry on SVG sanitization failure, holds preview drafts in `IMemoryCache` (`15 min` TTL) before committing to `StoredFiles`, and delegates personal Saved trays (`40` max, automatic one-time seed of latest `12` legacy owned stickers) to `StickerLibraryService`. `PersonalizationService` uses `StickerGeneratorRules.NormalizeProfileTheme` with `preserveValidViewBox: false`.
 
 ## Do Not
 - Do not make `/health` or anonymous pages query the database.

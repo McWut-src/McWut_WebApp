@@ -411,15 +411,34 @@ public class KidsChatEnhancementsTests
     [Fact]
     public void Sticker_generator_rules_enforce_five_word_limit_child_safety_and_svg_sanitization()
     {
-        Assert.Equal(19, StickerGeneratorRules.Themes.Count);
+        Assert.Equal(6, StickerGeneratorRules.Themes.Count);
         Assert.NotEmpty(StickerGeneratorRules.ProfileThemes);
-        Assert.Equal("minimal-executive", StickerGeneratorRules.NormalizeTheme("minimal-executive").Id);
-        Assert.Equal("architectural-line", StickerGeneratorRules.NormalizeTheme("architectural-line").Id);
-        Assert.Equal("dojo-karate", StickerGeneratorRules.NormalizeTheme("dojo-karate").Id);
-        Assert.Equal("voxel-craft", StickerGeneratorRules.NormalizeTheme("voxel-craft").Id);
-        Assert.Equal("hoops-court", StickerGeneratorRules.NormalizeTheme("hoops-court").Id);
-        Assert.Equal("meme-pop", StickerGeneratorRules.NormalizeTheme("meme-pop").Id);
-        Assert.Equal("voxel-craft", StickerGeneratorRules.NormalizeTheme("unknown-theme").Id);
+
+        // Chat themes (6 distinct themes + legacy mapping)
+        Assert.Equal(["comic-pop", "cyber-neon", "pixel-16bit", "kawaii-chibi", "street-graffiti", "vinyl-3d"],
+            StickerGeneratorRules.Themes.Select(t => t.Id).ToArray());
+        Assert.Equal("comic-pop", StickerGeneratorRules.NormalizeChatTheme("meme-pop").Id);
+        Assert.Equal("comic-pop", StickerGeneratorRules.NormalizeChatTheme("hoops-court").Id);
+        Assert.Equal("cyber-neon", StickerGeneratorRules.NormalizeChatTheme("y2k-chrome").Id);
+        Assert.Equal("pixel-16bit", StickerGeneratorRules.NormalizeChatTheme("voxel-craft").Id);
+        Assert.Equal("kawaii-chibi", StickerGeneratorRules.NormalizeChatTheme("anime-chibi").Id);
+        Assert.Equal("street-graffiti", StickerGeneratorRules.NormalizeChatTheme("street-skate").Id);
+        Assert.Equal("vinyl-3d", StickerGeneratorRules.NormalizeChatTheme("3d-mascot").Id);
+        Assert.Equal("comic-pop", StickerGeneratorRules.NormalizeChatTheme("unknown-theme").Id);
+
+        // Profile themes stay isolated from chat themes
+        Assert.Equal("minimal-executive", StickerGeneratorRules.NormalizeProfileTheme("minimal-executive").Id);
+        Assert.Equal("architectural-line", StickerGeneratorRules.NormalizeProfileTheme("architectural-line").Id);
+        Assert.Equal("valdavid-outdoors", StickerGeneratorRules.NormalizeProfileTheme("valdavid-outdoors").Id);
+        Assert.Equal("minimal-executive", StickerGeneratorRules.NormalizeProfileTheme("cyber-neon").Id);
+
+        // Every chat theme builds a distinct prompt and supports retry hint
+        var prompts = StickerGeneratorRules.Themes
+            .Select(t => StickerGeneratorRules.BuildMessages(t, "happy cat")[1].Content)
+            .ToList();
+        Assert.Equal(6, prompts.Distinct().Count());
+        var retryTurn = StickerGeneratorRules.BuildMessages(StickerGeneratorRules.Themes[0], "happy cat", isRetry: true)[1].Content;
+        Assert.Contains("retry constraint", retryTurn, StringComparison.OrdinalIgnoreCase);
 
         // Professional title / status tag normalization & safety
         Assert.Equal("", StickerGeneratorRules.NormalizeStatusTag(null));
@@ -435,6 +454,26 @@ public class KidsChatEnhancementsTests
         Assert.Throws<DirectMessageValidationException>(() => StickerGeneratorRules.NormalizePrompt(""));
         Assert.Throws<DirectMessageValidationException>(() => StickerGeneratorRules.NormalizePrompt("one two three four five six"));
         Assert.Throws<DirectMessageValidationException>(() => StickerGeneratorRules.NormalizePrompt("cool gun sticker"));
+
+        // Graffiti Tag theme: 1 word / 14 chars max + lettering prompt + paint-order support
+        var graffitiTheme = StickerGeneratorRules.NormalizeChatTheme("street-graffiti");
+        Assert.Equal("Graffiti Tag", graffitiTheme.Label);
+        Assert.Equal(1, StickerGeneratorRules.MaxWordsForTheme(graffitiTheme));
+        Assert.Equal(14, StickerGeneratorRules.MaxCharsForTheme(graffitiTheme));
+        Assert.Equal(5, StickerGeneratorRules.MaxWordsForTheme(StickerGeneratorRules.NormalizeChatTheme("comic-pop")));
+        Assert.Equal("BOOM", StickerGeneratorRules.NormalizePrompt("  BOOM  ", graffitiTheme));
+        Assert.Throws<DirectMessageValidationException>(() => StickerGeneratorRules.NormalizePrompt("two words", graffitiTheme));
+        Assert.Throws<DirectMessageValidationException>(() => StickerGeneratorRules.NormalizePrompt("supercalifragilistic", graffitiTheme));
+        var graffitiUserPrompt = StickerGeneratorRules.BuildMessages(graffitiTheme, "bruh")[1].Content;
+        Assert.Contains("BRUH", graffitiUserPrompt);
+        Assert.Contains("graffiti lettering", graffitiUserPrompt, StringComparison.OrdinalIgnoreCase);
+
+        var paintOrderSvg = StickerGeneratorRules.SanitizeSvg("""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+              <text x="60" y="70" text-anchor="middle" fill="#facc15" stroke="#09090b" stroke-width="6" paint-order="stroke">BOOM</text>
+            </svg>
+            """);
+        Assert.Contains("paint-order=\"stroke\"", paintOrderSvg);
 
         // Custom sticker slug recognition in DirectMessageRules
         var customId = Guid.NewGuid();
@@ -462,8 +501,11 @@ public class KidsChatEnhancementsTests
             """;
 
         var cleanSvg = StickerGeneratorRules.SanitizeSvg(rawModelReply);
-        Assert.Contains("viewBox=\"0 0 120 120\"", cleanSvg);
+        Assert.Contains("viewBox=\"0 0 200 200\"", cleanSvg);
         Assert.Contains("<circle", cleanSvg);
+
+        var noViewBoxSvg = StickerGeneratorRules.SanitizeSvg("""<svg xmlns="http://www.w3.org/2000/svg"><circle cx="60" cy="60" r="40" fill="#facc15"/></svg>""");
+        Assert.Contains("viewBox=\"0 0 120 120\"", noViewBoxSvg);
         Assert.Contains("filter=\"url(#ds)\"", cleanSvg);
         Assert.DoesNotContain("<script", cleanSvg, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("foreignObject", cleanSvg, StringComparison.OrdinalIgnoreCase);
@@ -472,10 +514,155 @@ public class KidsChatEnhancementsTests
         Assert.DoesNotContain("evil.example", cleanSvg, StringComparison.OrdinalIgnoreCase);
 
         // Small SVG sanitization enforces custom viewBox and maxElements cap
-        var cleanBadge = StickerGeneratorRules.SanitizeSvg(rawModelReply, "0 0 64 64", StickerGeneratorRules.MaxSmallSvgBytes, maxElements: 1);
+        var cleanBadge = StickerGeneratorRules.SanitizeSvg(
+            rawModelReply,
+            "0 0 64 64",
+            StickerGeneratorRules.MaxSmallSvgBytes,
+            maxElements: 1,
+            preserveValidViewBox: false);
         Assert.Contains("viewBox=\"0 0 64 64\"", cleanBadge);
         Assert.Contains("<circle", cleanBadge);
         Assert.DoesNotContain("<path", cleanBadge);
+    }
+
+    [Fact]
+    public void Sticker_sanitizer_repairs_empty_filters_dangling_urls_inline_styles_ampersands_and_viewbox()
+    {
+        var trickySvg = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+              <defs>
+                <filter id="brokenFilter">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" />
+                  <feSpecularLighting surfaceScale="5" />
+                </filter>
+                <linearGradient id="emptyGrad" />
+                <clipPath id="emptyClip" />
+              </defs>
+              <g filter="url(#brokenFilter)" clip-path="url(#emptyClip)">
+                <rect x="20" y="20" width="216" height="216" rx="24" fill="url(#emptyGrad)" />
+                <circle cx="128" cy="128" r="60" style="fill:#ff00aa; stroke:#111827; stroke-width:4; background:url(https://evil.test/bg.png)" />
+                <text x="128" y="210" text-anchor="middle">ROCK & ROLL</text>
+              </g>
+            </svg>
+            """;
+
+        var clean = StickerGeneratorRules.SanitizeSvg(trickySvg);
+
+        // Empty filter/gradient/clipPath and dangling url(#...) references are cleaned up
+        Assert.DoesNotContain("brokenFilter", clean);
+        Assert.DoesNotContain("emptyGrad", clean);
+        Assert.DoesNotContain("emptyClip", clean);
+        Assert.Contains("fill=\"#64748b\"", clean);
+
+        // Safe inline style attributes promoted; style attribute and unsafe URL removed
+        Assert.DoesNotContain("style=", clean, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("evil.test", clean, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("fill=\"#ff00aa\"", clean);
+        Assert.Contains("stroke=\"#111827\"", clean);
+        Assert.Contains("stroke-width=\"4\"", clean);
+
+        // Unescaped & in text repaired
+        Assert.Contains("ROCK &amp; ROLL", clean);
+
+        // Valid square 256x256 viewBox preserved and width/height removed
+        Assert.Contains("viewBox=\"0 0 256 256\"", clean);
+        Assert.DoesNotContain("width=\"256\"", clean);
+        Assert.DoesNotContain("height=\"256\"", clean);
+
+        // Profile mode (preserveValidViewBox: false) forces exact target viewBox
+        var profileClean = StickerGeneratorRules.SanitizeSvg(
+            trickySvg,
+            "0 0 64 64",
+            StickerGeneratorRules.MaxSmallSvgBytes,
+            StickerGeneratorRules.MaxSmallSvgElements,
+            preserveValidViewBox: false);
+        Assert.Contains("viewBox=\"0 0 64 64\"", profileClean);
+    }
+
+    [Fact]
+    public async Task Sticker_library_seeds_latest_12_once_isolates_trays_and_unsaves_without_deleting_files()
+    {
+        await using var fx = new SqliteFixture();
+        await fx.SeedMembersAsync();
+        var clock = new TestTimeProvider(Now);
+        var library = new StickerLibraryService(fx.Db, clock);
+
+        // Seed 15 owned custom stickers for OwnerId
+        var createdIds = new List<Guid>();
+        for (var i = 0; i < 15; i++)
+        {
+            var id = Guid.NewGuid();
+            createdIds.Add(id);
+            fx.Db.StoredFiles.Add(new StoredFileEntity
+            {
+                Id = id,
+                OwnerUserId = SqliteFixture.OwnerId,
+                OriginalFileName = $"sticker-{i:D2}.svg",
+                ContentType = DirectMessageRules.CustomStickerContentType,
+                SizeBytes = 120,
+                StorageKey = $"{SqliteFixture.OwnerId:N}/{id:N}",
+                Status = FileStatus.Ready,
+                IsChatOnly = true,
+                CreatedAt = Now.AddMinutes(i)
+            });
+        }
+        await fx.Db.SaveChangesAsync();
+
+        // First list seeds up to 12 newest stickers into Owner's tray
+        var initialSaved = await library.ListSavedAsync(SqliteFixture.OwnerId);
+        Assert.Equal(12, initialSaved.Count);
+        Assert.Equal("sticker-14", initialSaved[0].Label);
+        Assert.Equal("sticker-03", initialSaved[^1].Label);
+
+        // Other member starts with an empty tray (per-member isolation)
+        Assert.Empty(await library.ListSavedAsync(SqliteFixture.OtherId));
+
+        // Unsaving all 12 never re-seeds AND never deletes the underlying StoredFiles
+        foreach (var item in initialSaved)
+        {
+            await library.UnsaveAsync(SqliteFixture.OwnerId, item.Slug);
+        }
+
+        Assert.Empty(await library.ListSavedAsync(SqliteFixture.OwnerId));
+        var ownerMember = await fx.Db.FamilyMembers.FindAsync(SqliteFixture.OwnerId);
+        Assert.True(ownerMember!.HasSeededSavedStickers);
+
+        var filesStillIntact = await fx.Db.StoredFiles
+            .CountAsync(f => f.OwnerUserId == SqliteFixture.OwnerId && f.DeletedAt == null);
+        Assert.Equal(15, filesStillIntact);
+
+        // Other member can save one of Owner's custom stickers from chat AND built-in stickers
+        var sharedSlug = "custom-" + createdIds[0].ToString("N");
+        var savedCustom = await library.SaveAsync(SqliteFixture.OtherId, sharedSlug);
+        Assert.True(savedCustom.IsCustom);
+        Assert.Equal("sticker-00", savedCustom.Label);
+
+        var savedBuiltIn = await library.SaveAsync(SqliteFixture.OtherId, "meme-rock-side-eye");
+        Assert.False(savedBuiltIn.IsCustom);
+        Assert.Equal(2, (await library.ListSavedAsync(SqliteFixture.OtherId)).Count);
+
+        // Enforce MaxSavedPerUser (40) cap
+        for (var i = 0; i < 38; i++)
+        {
+            var id = Guid.NewGuid();
+            fx.Db.StoredFiles.Add(new StoredFileEntity
+            {
+                Id = id,
+                OwnerUserId = SqliteFixture.OtherId,
+                OriginalFileName = $"extra-{i:D2}.svg",
+                ContentType = DirectMessageRules.CustomStickerContentType,
+                SizeBytes = 100,
+                StorageKey = $"{SqliteFixture.OtherId:N}/{id:N}",
+                Status = FileStatus.Ready,
+                IsChatOnly = true,
+                CreatedAt = Now.AddHours(1).AddMinutes(i)
+            });
+            await fx.Db.SaveChangesAsync();
+            await library.SaveAsync(SqliteFixture.OtherId, "custom-" + id.ToString("N"));
+        }
+
+        await Assert.ThrowsAsync<DirectMessageValidationException>(() =>
+            library.SaveAsync(SqliteFixture.OtherId, "meme-lol"));
     }
 
     private sealed class TestEnv : IHostEnvironment

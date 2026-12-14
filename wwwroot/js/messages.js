@@ -49,11 +49,26 @@
     const stickerBtn = document.getElementById("message-sticker-btn");
     const stickerPopEl = document.getElementById("message-sticker-pop");
     const quickEmojisEl = document.getElementById("message-quick-emojis");
+    const stickerTabsEl = document.getElementById("sticker-tabs");
+    const stickerSavedCountEl = document.getElementById("sticker-saved-count");
+    const stickerBrowseBarEl = document.getElementById("sticker-browse-bar");
+    const stickerSearchEl = document.getElementById("sticker-search");
+    const stickerSavedControlsEl = document.getElementById("sticker-saved-controls");
+    const stickerSavedMetaEl = document.getElementById("sticker-saved-meta");
+    const stickerSavedEditBtn = document.getElementById("sticker-saved-edit");
     const stickerGridEl = document.getElementById("message-sticker-grid");
-    const stickerCreateThemeEl = document.getElementById("sticker-create-theme");
+    const stickerCreatePanelEl = document.getElementById("sticker-create-panel");
+    const stickerThemePillsEl = document.getElementById("sticker-theme-pills");
     const stickerCreatePromptEl = document.getElementById("sticker-create-prompt");
     const stickerCreateBtn = document.getElementById("sticker-create-btn");
     const stickerCreateStatusEl = document.getElementById("sticker-create-status");
+    const stickerPreviewCardEl = document.getElementById("sticker-preview-card");
+    const stickerPreviewImgEl = document.getElementById("sticker-preview-img");
+    const stickerPreviewLabelEl = document.getElementById("sticker-preview-label");
+    const stickerPreviewSendBtn = document.getElementById("sticker-preview-send");
+    const stickerPreviewSendSaveBtn = document.getElementById("sticker-preview-send-save");
+    const stickerPreviewRetryBtn = document.getElementById("sticker-preview-retry");
+    const stickerPreviewDiscardBtn = document.getElementById("sticker-preview-discard");
     const micBtn = document.getElementById("message-mic-btn");
 
     const voiceBarEl = document.getElementById("message-voice-bar");
@@ -107,10 +122,22 @@
     const STICKERS = catalog.STICKERS;
     const STICKER_SET = new Set(STICKERS.map(s => s.slug));
 
+    const RECENT_STICKERS_KEY = "mcwut-recent-stickers";
     let conversations = [];
     let members = [];
-    let customStickers = [];
+    let savedStickers = [];
+    let savedStickerSet = new Set();
+    let maxSavedStickers = 40;
+    let editingSaved = false;
+    let activeStickerTab = null;
+    let stickerSearchQuery = "";
+    const initialThemePill = stickerThemePillsEl?.querySelector(".sticker-theme-pill");
+    let activeThemeId = initialThemePill?.getAttribute("data-theme") || "comic-pop";
+    let activeThemeMaxWords = Number(initialThemePill?.getAttribute("data-max-words")) || 5;
+    let activeThemeMaxChars = Number(initialThemePill?.getAttribute("data-max-chars")) || 50;
+    let pendingDraft = null;
     let creatingSticker = false;
+    let committingSticker = false;
     let myFilesCache = null;
     let selectedId = null;
     let seen = new Set();
@@ -727,7 +754,7 @@
             const st = document.createElement("img");
             st.className = "message-sticker";
             st.src = stickerUrlForSlug(stickerSlug);
-            const found = customStickers.find(s => s.slug === stickerSlug) || STICKERS.find(s => s.slug === stickerSlug);
+            const found = savedStickers.find(s => s.slug === stickerSlug) || STICKERS.find(s => s.slug === stickerSlug);
             st.alt = found ? found.label : "Sticker";
             item.append(st);
         } else if (row.body) {
@@ -784,6 +811,19 @@
             ev.stopPropagation();
             stageQuote(row);
         });
+
+        if (stickerSlug) {
+            const saveBtn = document.createElement("button");
+            saveBtn.type = "button";
+            saveBtn.className = "bubble-action-btn sticker-save-bubble-btn";
+            saveBtn.dataset.stickerSlug = stickerSlug;
+            paintBubbleStarButton(saveBtn, savedStickerSet.has(stickerSlug));
+            saveBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                toggleSaveStickerFromChat(stickerSlug);
+            });
+            actions.append(saveBtn);
+        }
 
         actions.append(reactBtn, replyBtn);
         meta.append(actions);
@@ -975,7 +1015,7 @@
         if (reactMenuEl && !reactMenuEl.hidden && !reactMenuEl.contains(ev.target)) {
             hideReactMenu();
         }
-        if (stickerPopEl && !stickerPopEl.hidden && !stickerPopEl.contains(ev.target) && !stickerBtn?.contains(ev.target)) {
+        if (stickerPopEl && !stickerPopEl.hidden && ev.target.isConnected && !stickerPopEl.contains(ev.target) && !stickerBtn?.contains(ev.target)) {
             hideStickerPop();
         }
     });
@@ -1044,6 +1084,79 @@
     quoteClearBtn?.addEventListener("click", clearQuote);
 
     // --- Stickers & Quick Emojis ---
+    function toast(text, kind) {
+        if (window.mcwut && typeof window.mcwut.toast === "function") {
+            window.mcwut.toast(text, { kind: kind || "info", duration: 2600 });
+        }
+    }
+
+    function readRecentStickers() {
+        try {
+            const raw = localStorage.getItem(RECENT_STICKERS_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) return [];
+            return parsed.filter(item =>
+                item && typeof item.slug === "string"
+                && (STICKER_SET.has(item.slug) || /^custom-[0-9a-fA-F]{32}$/.test(item.slug))
+            ).slice(0, 16);
+        } catch {
+            return [];
+        }
+    }
+
+    function recordRecentSticker(slug, label) {
+        if (!slug) return;
+        const foundBuiltIn = STICKERS.find(s => s.slug === slug);
+        const foundSaved = savedStickers.find(s => s.slug === slug);
+        const finalLabel = label || foundSaved?.label || foundBuiltIn?.label || "Sticker";
+        const current = readRecentStickers().filter(item => item.slug !== slug);
+        const next = [{ slug, label: finalLabel }, ...current].slice(0, 16);
+        try {
+            localStorage.setItem(RECENT_STICKERS_KEY, JSON.stringify(next));
+        } catch {
+            /* Ignore storage quota errors */
+        }
+    }
+
+    function paintBubbleStarButton(btn, isSaved) {
+        if (!btn) return;
+        btn.classList.toggle("is-saved", Boolean(isSaved));
+        btn.setAttribute("aria-pressed", isSaved ? "true" : "false");
+        btn.title = isSaved ? "Saved — tap to remove" : "Save to my stickers";
+        btn.setAttribute("aria-label", isSaved ? "Remove from my stickers" : "Save to my stickers");
+        btn.innerHTML = icon(isSaved ? "star-filled" : "star");
+    }
+
+    function syncBubbleStarButtons() {
+        logEl.querySelectorAll(".sticker-save-bubble-btn[data-sticker-slug]").forEach(btn => {
+            const slug = btn.getAttribute("data-sticker-slug");
+            paintBubbleStarButton(btn, Boolean(slug && savedStickerSet.has(slug)));
+        });
+    }
+
+    function updateSavedIndicators() {
+        const count = savedStickers.length;
+        if (stickerSavedCountEl) {
+            stickerSavedCountEl.textContent = String(count);
+            stickerSavedCountEl.hidden = count === 0;
+        }
+        if (stickerSavedMetaEl) {
+            stickerSavedMetaEl.textContent = `${count} / ${maxSavedStickers}`;
+        }
+        if (stickerSavedEditBtn) {
+            stickerSavedEditBtn.hidden = count === 0;
+            stickerSavedEditBtn.textContent = editingSaved ? "Done" : "Edit";
+            stickerSavedEditBtn.setAttribute("aria-pressed", editingSaved ? "true" : "false");
+            stickerSavedEditBtn.classList.toggle("btn-primary", editingSaved);
+            stickerSavedEditBtn.classList.toggle("btn-outline-secondary", !editingSaved);
+        }
+        if (stickerGridEl) {
+            stickerGridEl.classList.toggle("is-editing", editingSaved && activeStickerTab === "saved" && !stickerSearchQuery);
+        }
+        syncBubbleStarButtons();
+    }
+
     function setStickerStatus(text, isError, showDots) {
         if (!stickerCreateStatusEl) return;
         if (!text) {
@@ -1064,49 +1177,154 @@
         stickerCreateStatusEl.classList.toggle("text-muted", !isError);
     }
 
+    function labelForSticker(st) {
+        if (st && st.label && st.label !== st.slug) {
+            return st.label;
+        }
+        const builtIn = st?.slug ? STICKERS.find(x => x.slug === st.slug) : null;
+        return builtIn ? builtIn.label : (st?.label || "Sticker");
+    }
+
+    function getBrowseStickers() {
+        const q = stickerSearchQuery.trim().toLowerCase();
+        if (q) {
+            const matches = [];
+            const seenSlugs = new Set();
+            savedStickers.forEach(st => {
+                const display = labelForSticker(st);
+                if (!seenSlugs.has(st.slug) && (display.toLowerCase().includes(q) || st.slug.toLowerCase().includes(q))) {
+                    seenSlugs.add(st.slug);
+                    matches.push({ slug: st.slug, label: display });
+                }
+            });
+            STICKERS.forEach(st => {
+                const haystack = `${st.label} ${st.slug} ${st.tags || ""}`.toLowerCase();
+                if (!seenSlugs.has(st.slug) && haystack.includes(q)) {
+                    seenSlugs.add(st.slug);
+                    matches.push(st);
+                }
+            });
+            return matches;
+        }
+
+        if (activeStickerTab === "recent") {
+            return readRecentStickers();
+        }
+        if (activeStickerTab === "saved") {
+            return savedStickers.map(st => ({
+                slug: st.slug,
+                label: labelForSticker(st),
+                isSavedItem: true
+            }));
+        }
+        return STICKERS.filter(st => st.category === activeStickerTab);
+    }
+
+    function setStickerTab(tabId) {
+        const nextTab = tabId || "memes";
+        if (nextTab !== "saved") {
+            editingSaved = false;
+        }
+        activeStickerTab = nextTab;
+
+        stickerTabsEl?.querySelectorAll(".sticker-tab-btn[data-sticker-tab]").forEach(btn => {
+            const active = btn.getAttribute("data-sticker-tab") === nextTab;
+            btn.classList.toggle("is-active", active);
+            btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+
+        const isCreate = nextTab === "create";
+        if (stickerCreatePanelEl) stickerCreatePanelEl.hidden = !isCreate;
+        if (stickerBrowseBarEl) stickerBrowseBarEl.hidden = isCreate;
+        if (stickerGridEl) stickerGridEl.hidden = isCreate;
+
+        if (stickerSavedControlsEl) {
+            stickerSavedControlsEl.hidden = isCreate || nextTab !== "saved" || Boolean(stickerSearchQuery.trim());
+        }
+
+        updateSavedIndicators();
+        if (!isCreate) {
+            renderStickerGrid();
+        }
+    }
+
     function renderStickerGrid() {
         if (!stickerGridEl) return;
         stickerGridEl.innerHTML = "";
-        const all = [...customStickers, ...STICKERS];
-        all.forEach(st => {
+        updateSavedIndicators();
+
+        if (stickerSavedControlsEl) {
+            stickerSavedControlsEl.hidden = activeStickerTab !== "saved" || Boolean(stickerSearchQuery.trim());
+        }
+
+        const list = getBrowseStickers();
+        const isSearching = Boolean(stickerSearchQuery.trim());
+
+        if (list.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "sticker-empty";
+            if (isSearching) {
+                empty.textContent = "No stickers match that search.";
+            } else if (activeStickerTab === "recent") {
+                empty.textContent = "Stickers you send show up here for quick repeat taps.";
+            } else if (activeStickerTab === "saved") {
+                const msg = document.createElement("p");
+                msg.className = "mb-2";
+                msg.textContent = "No saved stickers yet. Create one or tap ⭐ on any sticker in chat.";
+                const cta = document.createElement("button");
+                cta.type = "button";
+                cta.className = "btn btn-sm btn-primary";
+                cta.textContent = "✨ Create a sticker";
+                cta.addEventListener("click", (ev) => {
+                    ev.stopPropagation();
+                    setStickerTab("create");
+                    stickerCreatePromptEl?.focus();
+                });
+                empty.append(msg, cta);
+            } else {
+                empty.textContent = "No stickers in this pack.";
+            }
+            stickerGridEl.append(empty);
+            return;
+        }
+
+        const showRemove = editingSaved && activeStickerTab === "saved" && !isSearching;
+
+        list.forEach(st => {
+            const displayLabel = labelForSticker(st);
             const wrap = document.createElement("div");
             wrap.className = "sticker-pick-cell";
 
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "sticker-pick-btn";
-            btn.title = st.label;
-            btn.setAttribute("aria-label", `Send ${st.label} sticker`);
+            btn.title = displayLabel;
+            btn.setAttribute("aria-label", `Send ${displayLabel} sticker`);
             const img = document.createElement("img");
             img.src = stickerUrlForSlug(st.slug);
-            img.alt = st.label;
+            img.alt = displayLabel;
             img.loading = "lazy";
             btn.append(img);
             btn.addEventListener("click", () => {
+                if (showRemove) {
+                    return;
+                }
+                recordRecentSticker(st.slug, displayLabel);
                 hideStickerPop();
                 sendPayload({ body: `[sticker:${st.slug}]` });
             });
             wrap.append(btn);
 
-            if (st.id && st.canDelete) {
+            if (showRemove) {
                 const delBtn = document.createElement("button");
                 delBtn.type = "button";
                 delBtn.className = "sticker-del-btn";
-                delBtn.title = "Delete custom sticker";
-                delBtn.setAttribute("aria-label", `Delete ${st.label} sticker`);
+                delBtn.title = "Remove from Saved";
+                delBtn.setAttribute("aria-label", `Remove ${displayLabel} from Saved`);
                 delBtn.textContent = "×";
-                delBtn.addEventListener("click", async (ev) => {
+                delBtn.addEventListener("click", (ev) => {
                     ev.stopPropagation();
-                    try {
-                        await api(`/api/messages/stickers/${encodeURIComponent(st.id)}`, {
-                            method: "DELETE",
-                            headers: headers()
-                        });
-                        customStickers = customStickers.filter(item => item.id !== st.id);
-                        renderStickerGrid();
-                    } catch (err) {
-                        setStickerStatus(err.message || "Could not delete sticker.", true);
-                    }
+                    unsaveSticker(st.slug);
                 });
                 wrap.append(delBtn);
             }
@@ -1115,75 +1333,224 @@
         });
     }
 
-    async function loadCustomStickers() {
+    async function loadSavedStickers() {
         try {
-            const list = await api("/api/messages/stickers", { headers: headers() });
-            if (Array.isArray(list)) {
-                customStickers = list;
+            const res = await api("/api/messages/stickers", { headers: headers() });
+            const items = Array.isArray(res?.saved) ? res.saved : (Array.isArray(res) ? res : []);
+            savedStickers = items;
+            savedStickerSet = new Set(items.map(x => x.slug));
+            if (typeof res?.maxSaved === "number" && res.maxSaved > 0) {
+                maxSavedStickers = res.maxSaved;
+            }
+            if (savedStickers.length === 0) {
+                editingSaved = false;
+            }
+            updateSavedIndicators();
+            if (activeStickerTab && activeStickerTab !== "create") {
                 renderStickerGrid();
             }
         } catch {
-            /* Keep built-in stickers if custom fetch fails */
+            /* Keep built-in stickers if saved fetch fails */
         }
     }
 
-    async function createCustomSticker() {
-        if (creatingSticker || !stickerCreatePromptEl) return;
+    async function unsaveSticker(slug) {
+        if (!slug) return;
+        try {
+            await api(`/api/messages/stickers/saved/${encodeURIComponent(slug)}`, {
+                method: "DELETE",
+                headers: headers()
+            });
+            savedStickers = savedStickers.filter(item => item.slug !== slug);
+            savedStickerSet.delete(slug);
+            if (savedStickers.length === 0) {
+                editingSaved = false;
+            }
+            renderStickerGrid();
+            toast("Removed from Saved stickers");
+        } catch (err) {
+            toast(err.message || "Could not remove sticker.", "danger");
+        }
+    }
+
+    async function toggleSaveStickerFromChat(slug) {
+        if (!slug) return;
+        const alreadySaved = savedStickerSet.has(slug);
+        try {
+            if (alreadySaved) {
+                await api(`/api/messages/stickers/saved/${encodeURIComponent(slug)}`, {
+                    method: "DELETE",
+                    headers: headers()
+                });
+                savedStickers = savedStickers.filter(item => item.slug !== slug);
+                savedStickerSet.delete(slug);
+                toast("Removed from Saved stickers");
+            } else {
+                const savedItem = await api("/api/messages/stickers/saved", {
+                    method: "POST",
+                    headers: headers({ "Content-Type": "application/json" }),
+                    body: JSON.stringify({ slug })
+                });
+                if (savedItem && savedItem.slug) {
+                    savedStickers = [savedItem, ...savedStickers.filter(x => x.slug !== savedItem.slug)];
+                    savedStickerSet.add(savedItem.slug);
+                }
+                toast("Saved to your stickers ⭐");
+            }
+            updateSavedIndicators();
+            if (activeStickerTab === "saved") {
+                renderStickerGrid();
+            }
+        } catch (err) {
+            toast(err.message || "Could not update Saved stickers.", "danger");
+        }
+    }
+
+    function setCreateBusy(busy) {
+        if (stickerCreateBtn) {
+            stickerCreateBtn.disabled = busy;
+            if (busy && creatingSticker) {
+                stickerCreateBtn.innerHTML = '<span class="sticker-dots"><span></span><span></span><span></span></span>';
+            } else {
+                stickerCreateBtn.textContent = "Create";
+            }
+        }
+        if (stickerCreatePromptEl) stickerCreatePromptEl.disabled = busy;
+        stickerThemePillsEl?.querySelectorAll(".sticker-theme-pill").forEach(pill => {
+            pill.disabled = busy;
+        });
+        [stickerPreviewSendBtn, stickerPreviewSendSaveBtn, stickerPreviewRetryBtn, stickerPreviewDiscardBtn].forEach(btn => {
+            if (btn) btn.disabled = busy;
+        });
+    }
+
+    function renderDraftPreview(draft) {
+        pendingDraft = draft || null;
+        if (!stickerPreviewCardEl) return;
+        if (!pendingDraft) {
+            stickerPreviewCardEl.hidden = true;
+            if (stickerPreviewImgEl) stickerPreviewImgEl.removeAttribute("src");
+            if (stickerPreviewLabelEl) stickerPreviewLabelEl.textContent = "";
+            return;
+        }
+        if (stickerPreviewImgEl) {
+            stickerPreviewImgEl.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pendingDraft.svg)}`;
+            stickerPreviewImgEl.alt = pendingDraft.label || "Sticker preview";
+        }
+        if (stickerPreviewLabelEl) {
+            stickerPreviewLabelEl.textContent = pendingDraft.label || "";
+        }
+        stickerPreviewCardEl.hidden = false;
+    }
+
+    function syncPromptHintForTheme() {
+        if (!stickerCreatePromptEl) return;
+        const single = activeThemeMaxWords === 1;
+        stickerCreatePromptEl.maxLength = activeThemeMaxChars || 50;
+        const placeholder = single
+            ? "1 word (e.g. BOOM, BRUH, GOAT)…"
+            : "1–5 words (e.g. cat eating poutine)…";
+        stickerCreatePromptEl.placeholder = placeholder;
+        stickerCreatePromptEl.setAttribute("aria-label", single
+            ? "Graffiti word (1 word max)"
+            : "Sticker description (5 words max)");
+    }
+
+    async function generateStickerPreview() {
+        if (creatingSticker || committingSticker || !stickerCreatePromptEl) return;
         const prompt = String(stickerCreatePromptEl.value || "").trim();
+        const single = activeThemeMaxWords === 1;
         if (!prompt) {
-            setStickerStatus("Write 1 to 5 words for your sticker.", true);
+            setStickerStatus(single
+                ? "Write 1 word for your Graffiti Tag (e.g. BOOM, BRUH, GOAT)."
+                : "Write 1 to 5 words for your sticker.", true);
             stickerCreatePromptEl.focus();
             return;
         }
         const words = prompt.split(/\s+/).filter(Boolean);
-        if (words.length > 5) {
-            setStickerStatus("Keep your sticker prompt to 5 words max.", true);
+        if (words.length > activeThemeMaxWords) {
+            setStickerStatus(single
+                ? "Graffiti Tag takes 1 word max (e.g. BOOM, BRUH, GOAT)."
+                : `Keep your sticker prompt to ${activeThemeMaxWords} words max.`, true);
+            stickerCreatePromptEl.focus();
+            return;
+        }
+        if (prompt.length > activeThemeMaxChars) {
+            setStickerStatus(single
+                ? `Keep your Graffiti Tag word to ${activeThemeMaxChars} characters max.`
+                : `Keep your sticker prompt to ${activeThemeMaxChars} characters.`, true);
             stickerCreatePromptEl.focus();
             return;
         }
 
-        const theme = stickerCreateThemeEl ? stickerCreateThemeEl.value : "street-skate";
         creatingSticker = true;
-        if (stickerCreateBtn) {
-            stickerCreateBtn.disabled = true;
-            stickerCreateBtn.innerHTML = '<span class="sticker-dots"><span></span><span></span><span></span></span>';
-        }
-        if (stickerCreateThemeEl) stickerCreateThemeEl.disabled = true;
-        if (stickerCreatePromptEl) stickerCreatePromptEl.disabled = true;
+        setCreateBusy(true);
         setStickerStatus("Drawing your sticker ", false, true);
 
         try {
-            const created = await api("/api/messages/stickers", {
+            const preview = await api("/api/messages/stickers/preview", {
                 method: "POST",
                 headers: headers({ "Content-Type": "application/json" }),
-                body: JSON.stringify({ theme, prompt })
+                body: JSON.stringify({ theme: activeThemeId, prompt })
             });
-            if (created && created.slug) {
-                customStickers = [created, ...customStickers.filter(x => x.slug !== created.slug)];
-                renderStickerGrid();
-                if (stickerGridEl) {
-                    stickerGridEl.scrollTop = 0;
-                }
-            }
-            if (stickerCreatePromptEl) {
-                stickerCreatePromptEl.value = "";
-            }
-            setStickerStatus("Added to your sticker collection!", false, false);
-            window.setTimeout(() => setStickerStatus("", false), 2500);
+            renderDraftPreview(preview);
+            setStickerStatus("", false, false);
         } catch (err) {
-            setStickerStatus(err.message || "Could not create sticker.", true, false);
+            setStickerStatus(err.message || "Could not draw sticker.", true, false);
         } finally {
             creatingSticker = false;
-            if (stickerCreateBtn) {
-                stickerCreateBtn.disabled = false;
-                stickerCreateBtn.textContent = "Create";
-            }
-            if (stickerCreateThemeEl) stickerCreateThemeEl.disabled = false;
-            if (stickerCreatePromptEl) {
-                stickerCreatePromptEl.disabled = false;
-                stickerCreatePromptEl.focus();
-            }
+            setCreateBusy(false);
         }
+    }
+
+    async function commitStickerDraft(saveToTray) {
+        if (!pendingDraft || creatingSticker || committingSticker) return;
+        committingSticker = true;
+        setCreateBusy(true);
+        setStickerStatus(saveToTray ? "Saving and sending " : "Sending sticker ", false, true);
+
+        try {
+            const result = await api("/api/messages/stickers", {
+                method: "POST",
+                headers: headers({ "Content-Type": "application/json" }),
+                body: JSON.stringify({ draftId: pendingDraft.draftId, saveToTray: Boolean(saveToTray) })
+            });
+
+            if (result && result.slug) {
+                if (result.saved) {
+                    const entry = {
+                        slug: result.slug,
+                        fileId: result.id,
+                        label: result.label || pendingDraft.label,
+                        isCustom: true,
+                        savedAt: new Date().toISOString()
+                    };
+                    savedStickers = [entry, ...savedStickers.filter(x => x.slug !== result.slug)];
+                    savedStickerSet.add(result.slug);
+                    updateSavedIndicators();
+                }
+                if (result.notice) {
+                    toast(result.notice, "warning");
+                }
+                recordRecentSticker(result.slug, result.label || pendingDraft.label);
+                renderDraftPreview(null);
+                setStickerStatus("", false, false);
+                if (stickerCreatePromptEl) stickerCreatePromptEl.value = "";
+                hideStickerPop();
+                await sendPayload({ body: `[sticker:${result.slug}]` });
+            }
+        } catch (err) {
+            setStickerStatus(err.message || "Could not send sticker.", true, false);
+        } finally {
+            committingSticker = false;
+            setCreateBusy(false);
+        }
+    }
+
+    function discardStickerDraft() {
+        renderDraftPreview(null);
+        setStickerStatus("", false, false);
+        stickerCreatePromptEl?.focus();
     }
 
     function initStickersAndEmojis() {
@@ -1206,17 +1573,76 @@
                 quickEmojisEl.append(btn);
             });
         }
-        renderStickerGrid();
-        loadCustomStickers();
 
-        stickerCreateBtn?.addEventListener("click", createCustomSticker);
+        stickerTabsEl?.addEventListener("click", (ev) => {
+            const tabBtn = ev.target.closest("[data-sticker-tab]");
+            if (!tabBtn) return;
+            ev.stopPropagation();
+            if (stickerSearchEl && stickerSearchEl.value) {
+                stickerSearchEl.value = "";
+                stickerSearchQuery = "";
+            }
+            setStickerTab(tabBtn.getAttribute("data-sticker-tab"));
+        });
+
+        stickerSearchEl?.addEventListener("input", () => {
+            stickerSearchQuery = stickerSearchEl.value || "";
+            renderStickerGrid();
+        });
+
+        stickerSavedEditBtn?.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            editingSaved = !editingSaved;
+            renderStickerGrid();
+        });
+
+        stickerThemePillsEl?.addEventListener("click", (ev) => {
+            const pill = ev.target.closest(".sticker-theme-pill[data-theme]");
+            if (!pill || pill.disabled) return;
+            ev.stopPropagation();
+            activeThemeId = pill.getAttribute("data-theme") || "comic-pop";
+            activeThemeMaxWords = Number(pill.getAttribute("data-max-words")) || 5;
+            activeThemeMaxChars = Number(pill.getAttribute("data-max-chars")) || 50;
+            stickerThemePillsEl.querySelectorAll(".sticker-theme-pill").forEach(el => {
+                const active = el === pill;
+                el.classList.toggle("is-active", active);
+                el.setAttribute("aria-pressed", active ? "true" : "false");
+            });
+            syncPromptHintForTheme();
+            setStickerStatus("", false, false);
+        });
+        syncPromptHintForTheme();
+
+        stickerCreateBtn?.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            generateStickerPreview();
+        });
         stickerCreatePromptEl?.addEventListener("keydown", (ev) => {
             if (ev.key === "Enter") {
                 ev.preventDefault();
                 ev.stopPropagation();
-                createCustomSticker();
+                generateStickerPreview();
             }
         });
+
+        stickerPreviewSendBtn?.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            commitStickerDraft(false);
+        });
+        stickerPreviewSendSaveBtn?.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            commitStickerDraft(true);
+        });
+        stickerPreviewRetryBtn?.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            generateStickerPreview();
+        });
+        stickerPreviewDiscardBtn?.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            discardStickerDraft();
+        });
+
+        loadSavedStickers();
     }
     initStickersAndEmojis();
 
@@ -1224,6 +1650,7 @@
         if (stickerPopEl) {
             stickerPopEl.hidden = true;
         }
+        editingSaved = false;
         stickerBtn?.setAttribute("aria-expanded", "false");
     }
 
@@ -1234,7 +1661,15 @@
         stickerPopEl.hidden = !nextOpen;
         stickerBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
         if (nextOpen) {
-            loadCustomStickers();
+            if (!activeStickerTab) {
+                const initialTab = readRecentStickers().length > 0
+                    ? "recent"
+                    : (savedStickers.length > 0 ? "saved" : "memes");
+                setStickerTab(initialTab);
+            } else {
+                setStickerTab(activeStickerTab);
+            }
+            loadSavedStickers();
         }
     });
 
